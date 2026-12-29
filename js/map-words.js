@@ -11,3 +11,16 @@
   };
   PP.LANGS.forEach((l, i) => { for (const [k, t] of Object.entries(SAY)) { PP.SAY[l][k] = t[i]; PP.PART[k] = 'map'; } Object.assign(PP.UI[l], UI[l]); });
 }
+// how the questions follow the player, for the grown-ups' page and the notes of the tutor
+{
+  const NOW = {
+    pt: { quizNow: 'As perguntas agora', up: '▲ mais difíceis', same: '● no ritmo certo', down: '↻ reforçando' },
+    en: { quizNow: 'Questions now', up: '▲ harder', same: '● good pace', down: '↻ extra practice' },
+    de: { quizNow: 'Die Fragen jetzt', up: '▲ schwerer', same: '● passendes Tempo', down: '↻ mehr Übung' },
+  }, WHY = {
+    pt: 'Foi escolhida porque as perguntas dessa matéria deram trabalho.',
+    en: 'Chosen because questions in this subject were hard.',
+    de: 'Gewählt, weil die Fragen in diesem Fach schwer waren.',
+  };
+  for (const l of PP.LANGS) { PP.UI[l].follow = NOW[l]; PP.UI[l].tutor.why.quiz = WHY[l]; }
+}

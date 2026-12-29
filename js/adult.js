@@ -160,6 +160,14 @@
       box.append(miss);
     }
 
+    // how hard the questions are now, subject by subject
+    const known = Object.entries(p.quiz.sub).filter(([, x]) => x.k >= 5), f = PP.t('follow');
+    if (known.length) {
+      const sec = el('section', 'ad-card'), dl2 = el('dl', 'ad-follow'); sec.id = 'ad-follow'; sec.append(el('h2', '', f.quizNow), dl2);
+      for (const [s, x] of known.sort((a, b) => a[1].v - b[1].v)) { const k = x.log.length >= 6 && PP.quiz.share(x) < 0.6 || x.v <= -2 ? 'down' : x.v >= 2 ? 'up' : 'same'; dl2.append(el('dt', '', PP.t('quizTopics')[s]), el('dd', '', f[k])); }
+      box.append(sec);
+    }
+
     // where this player is now, whatever the days on show
     const nowBox = el('section', 'ad-card'), run = PP.games.find((g) => g.step), [a, b] = run.step(p.math), dl = el('dl'); nowBox.append(el('h2', '', t.now));
     const row = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));

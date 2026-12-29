@@ -188,7 +188,7 @@
     S.phase = 'explore'; S.free = true;
     S.say(L.id + '_a'); await L.play(S);
     S.free = false; S.reset(); S.phase = 'wow'; await S.say(L.id + '_b', true);
-    let d = 1; S.phase = 'learn';
+    let d = PP.lesson.pace(L); S.phase = 'learn';
     for (let i = 0; i < 4; i++) d = PP.clamp(d + (await one(d, 'learn') ? (i ? 1 : 0) : -1), 0, 2);
     S.phase = 'alone'; S.reset(); await S.say('tu_alone', true);
     let good = 0; const hard = Math.max(1, d);

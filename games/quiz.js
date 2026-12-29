@@ -44,30 +44,47 @@
   function foreign(n) {
     const other = PP.pick(PP.LANGS.filter((l) => l !== PP.lang())), [r, ...rest] = some(words(), n); return { sub: 'f', key: 'qz_' + other, tail: `${other}:pw_${r.i}`, flag: other, word: PP.SAY[other]['pw_' + r.i], options: opts(r.pic, rest.map((x) => x.pic), n) };
   }
+  // ---------- how the questions follow the player ----------
+  // Each subject has its own pace: a right first answer makes it a little harder, a wrong one clearly easier, so
+  // about three in four are right. A weak subject comes up more often, and a question that went wrong comes back on another day.
+  const UP = 0.35, DOWN = 0.95, HOUR = 36e5, now = () => PP.players.current().quiz || { k: 0, sub: {}, miss: {} };
+  const skill = (s) => now().sub[s] || { v: 0, k: 0, log: '' }, share = (x) => (x.log.length < 6 ? 0.75 : x.log.split('1').length - 1) / (x.log.length < 6 ? 1 : x.log.length);
+  function note(q, right) { // first answers only
+    if (!q.sub || q.retry) return; const old = now(), x = skill(q.sub), miss = { ...old.miss }, m = q.fact && miss[q.fact.key];
+    if (q.fact) { if (!right) { delete miss[q.fact.key]; miss[q.fact.key] = [0, Date.now() + 16 * HOUR]; } else if (m) { if (m[0] >= 1) delete miss[q.fact.key]; else miss[q.fact.key] = [1, Date.now() + 96 * HOUR]; } }
+    PP.players.asked({ k: old.k + 1, miss, sub: { ...old.sub, [q.sub]: { v: PP.clamp(x.v + (right ? UP : -DOWN), -8, 12), k: x.k + 1, log: (x.log + (right ? 1 : 0)).slice(-12) } } });
+  }
+  function fit(s, spec) { const v = Math.round(skill(s).v); return { ...spec, v, t: PP.clamp(spec.t + v, 0, 28), choices: PP.clamp(spec.choices + (v >= 4 ? 1 : v <= -4 ? -1 : 0), 2, 4) }; }
+  const weak = () => Object.keys(now().sub).filter((s) => skill(s).log.length >= 6 && share(skill(s)) < 0.6).sort((a, b) => share(skill(a)) - share(skill(b)));
+  const strong = (s) => skill(s).log.length >= 8 && skill(s).v >= 3;
+  const due = () => { const l = now().miss; return Object.values(FACTS).flat().filter((f) => l[f.key] && l[f.key][1] <= Date.now()); };
+
   let seen = {}; try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch (e) {}
   function fact(sub, spec) { // the one that was asked longest ago, from the first part of the subject at first
     const id = PP.players.currentId() || '-', mine = seen[id] || (seen[id] = []), list = FACTS[sub], pool = list.slice(0, Math.max(5, Math.ceil(list.length * (0.3 + spec.t / 16)))), age = (f) => mine.lastIndexOf(f.key), old = pool.slice().sort((a, b) => age(a) - age(b));
-    const f = PP.pick(old.filter((x) => age(x) === -1).slice(0, 4).concat(age(old[0]) === -1 ? [] : [old[0]])); mine.push(f.key); if (mine.length > 260) mine.splice(0, mine.length - 260); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {}
+    const fresh = old.filter((x) => age(x) === -1), f = PP.pick((spec.v >= 3 ? fresh.slice(-4) : fresh.slice(0, 4)).concat(age(old[0]) === -1 ? [] : [old[0]])); mine.push(f.key); if (mine.length > 260) mine.splice(0, mine.length - 260); try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {}
     return ask(f, sub, spec);
   }
   const ask = (f, sub, spec) => ({ sub, key: f.key, why: f.why, fact: f, options: opts(PP.pick(f.right), f.wrong, spec.choices) });
   // The subjects of a stage: maths, science and languages in each, and two others that take turns
   const subjects = (level) => { const rest = ['b', 'w', 'v', 'a', 'l', 'g']; return ['m', 'n', level % 2 ? 'f' : 'abc', rest[(level * 2) % 6], rest[(level * 2 + 1 + Math.floor(level / 3) * 2) % 6]]; };
   function asker(spec, level) {
-    const plan = PP.shuffle(subjects(level)), again = []; let i = 0;
+    const list = subjects(level), low = weak().find((s) => s !== 'm' && s !== 'n' && !list.includes(s)); if (low) list[4] = low; // more of what is still hard
+    const plan = PP.shuffle(list), again = [], back = PP.shuffle(due())[0]; let i = 0;
     return {
       back: (q) => { if (q.fact) again.push(q); },
       next(retry) {
-        if (retry && again.length) { const q = again.shift(); return ask(q.fact, q.sub, spec); }
-        const s = plan[i++ % plan.length], { choices: n, t } = spec;
+        if (retry && again.length) { const q = again.shift(); return { ...ask(q.fact, q.sub, fit(q.sub, spec)), retry: true }; }
+        if (i === 2 && back && !again.length) { i++; const s = Object.keys(FACTS).find((x) => FACTS[x].includes(back)); return ask(back, s, fit(s, spec)); } // went wrong some days ago
+        const s = plan[i++ % plan.length], own = fit(s === 'abc' ? 'l' : s, spec), { choices: n, t } = own;
         if (s === 'm') return { sub: 'm', ...from(MATH, t)(n, t) };
         if (s === 'g') return { sub: 'g', ...from(LOGIC, t)(n, t) };
         if (s === 'f') return foreign(n);
         if (s === 'abc') return { sub: 'l', ...riddle('letter', n) };
-        return fact(s, spec);
+        return fact(s, own);
       },
     };
   }
 
-  PP.quiz = { levelSpec, asker, mark, subjects, FACTS };
+  PP.quiz = { levelSpec, asker, mark, subjects, FACTS, note, skill, share, weak, strong, fit };
 })();

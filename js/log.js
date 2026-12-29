@@ -51,7 +51,7 @@ PP.log = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden && run && run.on) changed(true); });
 
   return {
-    dayOf,
+    dayOf, dev: () => dev,
     online(db) { col = db.collection('days'); sendAll(); },
     start(g, level) {
       this.stop();

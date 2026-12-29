@@ -194,7 +194,7 @@
       if (S.phase !== 'ask' || performance.now() - S.since < 500) return;
       const q = S.q, right = q.options.find((x) => x.ok); PP.hush();
       const said = (v) => String(v);
-      PP.log.answer(q.sub ? 'qz_' + q.sub : 'sh', !!o.ok, { q: PP.phrase(q.key) + (q.word ? ' ' + q.word : q.prompt && q.kind !== 'shadow' && q.kind !== 'zoom' ? ` ${q.prompt}` : ''), a: said(o.v), r: said(right.v) });
+      PP.quiz.note(q, !!o.ok); if (!q.retry) PP.log.answer(q.sub ? 'qz_' + q.sub : 'sh', !!o.ok, { q: PP.phrase(q.key) + (q.word ? ' ' + q.word : q.prompt && q.kind !== 'shadow' && q.kind !== 'zoom' ? ` ${q.prompt}` : ''), a: said(o.v), r: said(right.v) });
       grid.querySelectorAll('button').forEach((x) => { x.disabled = true; if (x.dataset.ok) x.classList.add('right'); });
       if (o.ok) {
         S.phase = 'right'; S.combo++; S.safe = Math.min(S.goal, S.safe + 1); S.cheer = 1.1; if (S.bad && S.combo >= 2) { S.bad--; }

@@ -49,6 +49,14 @@ PP.players = (() => {
     for (const [f, v] of Object.entries(m.facts || {})) if (/^\d{1,2}[pmxd]\d{1,2}$/.test(f)) facts[f] = Math.max(-1, Math.min(9, Math.round(Number(v)) || 0));
     return { s: int(m.s, 99), n: int(m.n, 9999), log: String(m.log || '').replace(/[^01]/g, '').slice(-12), facts, k: int(m.k, 1e9) };
   };
+  // quiz = what the player can do in the questions, by subject (games/quiz.js):
+  //   { k: answers so far, sub: { m: { v: how much harder (+) or easier (-) than usual, k: answers, log: last ones as 1 and 0 } }, miss: { question: [times right since, ask again after] } }
+  const cleanQuiz = (q) => {
+    q = q && typeof q === 'object' ? q : {}; const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0)), sub = {}, miss = {};
+    for (const [s, x] of Object.entries(q.sub || {})) if (/^[a-z]$/.test(s) && x) sub[s] = { v: Math.round(num(x.v, -8, 12) * 100) / 100, k: Math.floor(num(x.k, 0, 1e6)), log: String(x.log || '').replace(/[^01]/g, '').slice(-12) };
+    for (const [key, x] of Object.entries(q.miss || {}).slice(-80)) if (/^[a-z][\w-]{1,40}$/.test(key) && Array.isArray(x)) miss[key] = [Math.floor(num(x[0], 0, 9)), Math.floor(num(x[1], 0, 1e14))];
+    return { k: Math.floor(num(q.k, 0, 1e9)), sub, miss };
+  };
   function cleanTutor(t) {
     const out = {}, int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
     const entries = (o) => Object.entries((o && typeof o === 'object' && o) || {}).filter(([k]) => /^[a-z][a-z0-9_]{0,15}$/.test(k)).slice(0, 12);
@@ -74,6 +82,7 @@ PP.players = (() => {
       avatar: AVATARS.includes(p.avatar) ? p.avatar : AVATARS[0],
       stars: cleanStars(p.stars),
       math: cleanMath(p.math),
+      quiz: cleanQuiz(p.quiz),
       tutor: cleanTutor(p.tutor),
       epoch: Number(p.epoch) || 0,
       created: Number(p.created) || 0,
@@ -120,9 +129,10 @@ PP.players = (() => {
       const l = local[d.id];
       if (!l) { local[d.id] = Object.assign(clean(r), { synced: true, editing: false }); continue; }
       l.synced = true;
-      if (r.epoch > l.epoch) { l.stars = cleanStars(r.stars); l.math = cleanMath(r.math); l.tutor = cleanTutor(r.tutor); l.epoch = r.epoch; }
+      if (r.epoch > l.epoch) { l.stars = cleanStars(r.stars); l.math = cleanMath(r.math); l.quiz = cleanQuiz(r.quiz); l.tutor = cleanTutor(r.tutor); l.epoch = r.epoch; }
       else if (r.epoch === l.epoch) {
         addStars(l.stars, better(r.stars, l.stars));
+        if (r.quiz.k > l.quiz.k) l.quiz = cleanQuiz(r.quiz);
         if (r.math.k > l.math.k) l.math = cleanMath(r.math); // the device with more answers knows best
         Object.assign(l.tutor, cleanTutor(newer(r.tutor, l.tutor)));
       }
@@ -162,6 +172,7 @@ PP.players = (() => {
           const stars = l.epoch === r.epoch ? better(l.stars, r.stars) : {};
           if (!isEmpty(stars)) patch.stars = stars;
           if (l.epoch === r.epoch && l.math.k > r.math.k) patch.math = cleanMath(l.math);
+          if (l.epoch === r.epoch && l.quiz.k > r.quiz.k) patch.quiz = cleanQuiz(l.quiz);
           const lessons = l.epoch === r.epoch ? newer(l.tutor, r.tutor) : {};
           if (!isEmpty(lessons)) patch.tutor = cleanTutor(lessons);
           if (l.editing && !same(l, r)) take(patch, l);
@@ -170,6 +181,7 @@ PP.players = (() => {
           const next = clean(r);
           addStars(next.stars, cleanStars(patch.stars));
           if (patch.math) next.math = patch.math;
+          if (patch.quiz) next.quiz = patch.quiz;
           if (patch.tutor) Object.assign(next.tutor, patch.tutor);
           if (patch.name) take(next, patch);
           remote[id] = next;
@@ -207,7 +219,7 @@ PP.players = (() => {
 
   // ---------- used by the game ----------
   const DAY = 864e5;
-  const NOBODY = { name: '', avatar: '', stars: {}, math: cleanMath(), tutor: {}, epoch: 0, kind: 'child' };
+  const NOBODY = { name: '', avatar: '', stars: {}, math: cleanMath(), quiz: cleanQuiz(), tutor: {}, epoch: 0, kind: 'child' };
   const current = () => local[currentId] || NOBODY;
   function touch(id) { changed(); push(id); }
 
@@ -243,6 +255,7 @@ PP.players = (() => {
       if (!p) return;
       p.math = cleanMath(math); touch(currentId);
     },
+    asked(quiz) { const p = local[currentId]; if (!p) return; p.quiz = cleanQuiz(quiz); touch(currentId); },
     taught(lesson, note) { // what happened in a lesson
       const p = local[currentId];
       if (!p) return;
@@ -266,7 +279,7 @@ PP.players = (() => {
     },
     reset(id) {
       if (!local[id]) return;
-      local[id].stars = {}; local[id].math = cleanMath(); local[id].tutor = {}; local[id].epoch++;
+      local[id].stars = {}; local[id].math = cleanMath(); local[id].quiz = cleanQuiz(); local[id].tutor = {}; local[id].epoch++;
       touch(id);
     },
     remove(id) {

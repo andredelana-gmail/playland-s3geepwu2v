@@ -80,13 +80,24 @@
   function nextLesson() {
     const math = PP.players.current().math || {}, bad = { p: 0, m: 0, x: 0, d: 0 };
     for (const [f, v] of Object.entries(math.facts || {})) if (v < 0) bad[f.match(/[pmxd]/)[0]]++;
+    const latest = lessons().filter((l) => (notes()[l.id] || {}).runs).sort((a, b) => notes()[b.id].at - notes()[a.id].at)[0];
     const open = (t) => TRACKS[t].flatMap((m) => lessons().filter((l) => l.mod === m && !passed(l))), first = open(0)[0];
     const [kind, n] = Object.entries(bad).sort((a, b) => b[1] - a[1])[0];
     if (n >= 3) { const l = lessons().find((x) => FACTS[kind].includes(x.id) && !passed(x)); if (l && (!first || l.mod <= first.mod + 1)) return { l, why: 'game' }; }
+    // a subject that is hard in the questions gets the next lesson, but not twice in a row
+    for (const s of PP.quiz.weak()) { const t = { m: 0, l: 1, g: 2, n: 3, b: 3, w: 3 }[s], l = t != null && open(t)[0]; if (l && !(latest && TRACKS[t].includes(latest.mod))) return { l, why: 'quiz' }; }
     const done = TRACKS.map((ms) => lessons().filter((l) => ms.includes(l.mod) && (notes()[l.id] || {}).done).length), others = [1, 2, 3].filter((t) => open(t).length).sort((a, b) => done[a] - done[b]);
     const side = done[1] + done[2] + done[3], t = others.length && (!first || done[0] >= 2 * (side + 1)) ? others[0] : 0, l = open(t)[0];
     return l ? { l, why: (notes()[l.id] || {}).runs ? 'again' : 'track' } : null;
   }
+
+  // How hard the practice of a lesson starts: 2 when the last ones on this track were easy, 0 when they needed much help
+  PP.lesson.pace = (L) => {
+    const track = TRACKS.find((ms) => ms.includes(L.mod)), last = lessons().filter((l) => l !== L && track.includes(l.mod) && (notes()[l.id] || {}).runs).sort((a, b) => notes()[b.id].at - notes()[a.id].at).slice(0, 3);
+    const mine = notes()[L.id]; if (mine && mine.runs && !mine.done) return 0;
+    const [a, b] = last.flatMap((l) => Object.values(notes()[l.id].ok)).reduce((s, v) => [s[0] + v[0], s[1] + v[1]], [0, 0]);
+    return b < 10 ? 1 : a / b >= 0.9 ? 2 : a / b < 0.6 ? 0 : 1;
+  };
 
   // ---------- the map ----------
   function map(stage) {
