@@ -1,0 +1,336 @@
+// Leo's Playland: hub, navigation, rewards
+{
+  const $ = (id) => document.getElementById(id);
+  const hub = $('hub'), gameEl = $('game'), stage = $('stage');
+  let current = null; // { game, level, inst }
+  // ---------- hub ----------
+  const cards = [PP.tutor, ...PP.games];
+  const reached = (g) => PP.levelReached(g.id);
+  function progress(g, b) { // how far this player is, in words and as a bar
+    const total = g.stages || PP.LESSONS.length, n = g.stages ? Math.min(reached(g), total) : g.done();
+    b.querySelector('.lvl b').textContent = `${n}/${total}`;
+    b.querySelector('.bar i').style.width = `${Math.max(n ? 3 : 0, n / total * 100)}%`;
+  }
+  function renderHub() {
+    const box = $('cards');
+    box.replaceChildren(...cards.map((g, i) => {
+      const [title, sub] = PP.t('games')[g.id], b = document.createElement('button');
+      b.className = 'gcard' + (g.wide ? ' wide' : ''); b.dataset.game = g.id;
+      b.style.setProperty('--c1', g.colors[0]); b.style.setProperty('--c3', g.colors[1]); b.style.setProperty('--n', i);
+      b.innerHTML = `<img src="art/key/${g.id}.webp" alt=""><span class="label"><b></b><span></span><span class="bar"><i></i></span></span><span class="lvl">${PP.icon('star')}<b></b></span>`;
+      b.querySelector('.label b').textContent = title; b.querySelector('.label span').textContent = sub;
+      b.addEventListener('click', () => { PP.sfx.tap(); if (g.stages) openMap(g); else startGame(g, 0); });
+      return b;
+    }));
+    refreshHub();
+    const me = PP.players.current();
+    $('leo-says').textContent = `${PP.t('hi')}, ${me.name}! ${PP.t('pick')}`;
+    $('progress-btn').hidden = !PP.adult.isAdult();
+    const f = PP.rewards.friends(); $('parade').hidden = !f.length;
+    $('parade').replaceChildren(...f.map((ch, i) => { const s = document.createElement('i'); s.textContent = ch; s.style.setProperty('--d', `${-i * 0.35}s`); return s; }));
+  }
+  function openMap(g) {
+    stopGame(); PP.coins.leave();
+    if (!back || back.g !== g) back = { g };
+    $('win').hidden = true; hub.hidden = true; gameEl.hidden = true;
+    if (!history.state || !history.state.inGame) history.pushState({ inGame: true }, '');
+    PP.map.open(g); PP.reveal($('map'));
+  }
+
+  // ---------- language ----------
+  // One big flag per language: the whole game (voice, letters, words) follows it
+  function renderFlags() {
+    for (const box of document.querySelectorAll('.flags')) {
+      box.innerHTML = '';
+      for (const l of PP.LANGS) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.innerHTML = PP.FLAG[l];
+        b.setAttribute('aria-label', PP.UI[l].langName);
+        b.setAttribute('aria-pressed', String(l === PP.lang()));
+        b.onclick = () => {
+          PP.audioUnlock(); PP.sfx.tap();
+          PP.setLang(l);
+          const id = PP.players.currentId();
+          if (id && !hub.hidden) PP.players.edit(id, { lang: l });
+          renderFlags();
+          if (!hub.hidden) renderHub(); else renderPlayers();
+        };
+        box.appendChild(b);
+      }
+    }
+  }
+
+  // ---------- game lifecycle ----------
+  // A group of levels with something new opens with a lesson card, once per player
+  function startGame(g, level) {
+    PP.audioUnlock();
+    if (!PP.coins.enter(g)) return; // no coins left
+    const card = g.card && g.card(level);
+    PP.map.close();
+    if (!card || !PP.firstTime('card-' + card)) { launch(g, level); return; }
+    stopGame();
+    $('win').hidden = true;
+    PP.showCard(card, () => launch(g, level));
+  }
+  // The game to go back to when an expedition ends: { g, level, won }, no level when only its map was open
+  let back = null;
+  function goBack() {
+    const { g, level, won } = back;
+    startGame(g, level == null ? PP.levelReached(g.id) : !won ? level : g.next ? g.next(level) : level + 1);
+  }
+  function launch(g, level) {
+    stopGame();
+    if (g !== PP.trip) back = { g, level };
+    $('win').hidden = true;
+    hub.hidden = true;
+    const fresh = gameEl.hidden;
+    gameEl.hidden = false;
+    stage.innerHTML = '';
+    $('hud-mid').innerHTML = '';
+    if (!history.state || !history.state.inGame) history.pushState({ inGame: true }, '');
+    const api = {
+      level,
+      mission: setMission,
+      win: (stars, msg) => onWin(g, level, stars, msg),
+    };
+    if (g !== PP.tutor || level) PP.log.start(g.id, level); // the map of lessons is only a menu
+    current = { g, level, inst: g.start(stage, api) };
+    PP.reveal(fresh ? gameEl : stage);
+  }
+
+  function stopGame() {
+    if (current && current.inst && current.inst.stop) {
+      try { current.inst.stop(); } catch (e) { console.error(e); }
+    }
+    current = null;
+    PP.log.stop();
+    PP.closeCard();
+    PP.hush();
+  }
+
+  function goHome() {
+    stopGame(); PP.coins.leave();
+    $('win').hidden = true;
+    gameEl.hidden = true;
+    PP.map.close();
+    hub.hidden = false;
+    renderHub();
+    if (history.state && history.state.inGame) history.back();
+    if (!PP.players.currentId()) openPlayers(); // deleted on another device meanwhile
+  }
+
+  // Update numbers in place, without rebuilding the cards under a finger
+  function refreshHub() {
+    const me = PP.players.current();
+    $('star-count').textContent = PP.totalStars();
+    PP.coins.draw();
+    $('who-av').textContent = me.avatar;
+    $('who-name').textContent = me.name;
+    $('work-dot').hidden = !PP.rewards.waiting();
+    for (const b of $('cards').children) progress(cards.find((g) => g.id === b.dataset.game), b);
+  }
+
+  window.addEventListener('popstate', () => {
+    if (!gameEl.hidden || !$('map').hidden) { stopGame(); PP.coins.leave(); PP.map.close(); $('win').hidden = true; gameEl.hidden = true; hub.hidden = false; renderHub(); }
+  });
+
+  // Mission bar: { emoji, text, count }
+  function setMission(m) {
+    const mid = $('hud-mid');
+    mid.innerHTML = '';
+    if (!m) return;
+    const box = document.createElement('div');
+    box.className = 'mission';
+    if (m.emoji) { const e = document.createElement('span'); e.className = 'em'; e.textContent = m.emoji; box.appendChild(e); }
+    if (m.text) { const t = document.createElement('span'); t.textContent = m.text; box.appendChild(t); }
+    if (m.count != null) { const c = document.createElement('span'); c.className = 'count'; c.textContent = m.count; box.appendChild(c); }
+    mid.appendChild(box);
+  }
+
+  const CHEERS = ['c1', 'c2', 'c3', 'c4'];
+  function onWin(g, level, stars, msg) {
+    if (!current || current.g !== g) return;
+    const stickersBefore = Math.floor(PP.totalStars() / 5), partsBefore = PP.rewards.won(), firstTrip = g === PP.trip && !PP.rewards.tripStars(level);
+    PP.setStars(g.id, level, stars);
+    if (g !== PP.trip) back = { g, level, won: true };
+    PP.log.won(stars);
+    const stickersAfter = Math.floor(PP.totalStars() / 5);
+    const cheer = PP.pick(CHEERS);
+    $('win-title').textContent = PP.SAY[PP.lang()][cheer];
+    $('win-text').textContent = PP.SAY[PP.lang()][msg] || '';
+    PP.rewards.showWin(partsBefore);
+    if (g.id === 'quiz' && PP.coins.won()) { const c = document.createElement('div'); c.className = 'won'; c.innerHTML = `<i>🪙</i><b>+${PP.coins.won()}</b>`; $('win-parts').prepend(c); }
+    $('win-friend').hidden = !firstTrip;
+    if (firstTrip) $('win-friend').replaceChildren(Object.assign(document.createElement('i'), { textContent: PP.trip.friend(level) }), Object.assign(document.createElement('b'), { textContent: PP.t('joined') }));
+    const ws = $('win-stars');
+    ws.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const s = document.createElement('i');
+      s.innerHTML = PP.icon('star');
+      if (i < stars) { s.className = 'on'; setTimeout(() => { if (!$('win').hidden) PP.sfx.coin(i * 2); }, 1050 + i * 260); }
+      ws.appendChild(s);
+    }
+    setTimeout(() => {
+      if (!current || current.g !== g) return;
+      $('win').hidden = false;
+      PP.sfx.fanfare();
+      PP.confetti();
+      if (stickersAfter > stickersBefore) {
+        setTimeout(() => PP.toast(PP.t('newSticker') + ' ' + PP.STICKERS[(stickersAfter - 1) % PP.STICKERS.length], 2600), 900);
+      }
+    }, 700);
+    const trip = g === PP.trip && back; // after an expedition, on with the game that was being played
+    $('next-btn').hidden = !!g.once && !trip;
+    $('next-btn').onclick = () => { PP.sfx.tap(); if (trip) goBack(); else startGame(g, g.next ? g.next(level) : level + 1); };
+    $('win-map-btn').hidden = !g.stages || !!g.once;
+    $('win-home-btn').hidden = !$('win-map-btn').hidden;
+    $('win-map-btn').onclick = () => { PP.sfx.tap(); openMap(g); };
+    $('win-next').onclick = () => { PP.sfx.tap(); goHome(); PP.rewards.open(); };
+    $('again-btn').onclick = () => { PP.sfx.tap(); startGame(g, level); };
+    $('win-home-btn').onclick = () => { PP.sfx.tap(); goHome(); };
+  }
+
+  // ---------- sticker book ----------
+  function openBook() {
+    PP.sfx.tap();
+    const got = Math.floor(PP.totalStars() / 5);
+    const box = $('stickers');
+    box.innerHTML = '';
+    PP.STICKERS.forEach((s, i) => {
+      const d = document.createElement('div');
+      d.className = 'stk ' + (i < got ? 'got' : 'locked');
+      d.textContent = i < got ? s : '?';
+      d.style.animationDelay = (i * 0.3) + 's';
+      box.appendChild(d);
+    });
+    const toNext = 5 - (PP.totalStars() % 5);
+    $('book-text').textContent = PP.t('stickerCount')(got, toNext);
+    $('book').hidden = false;
+  }
+
+  // ---------- wiring ----------
+  $('book-btn').onclick = openBook;
+  $('stars-pill').onclick = openBook;
+  $('book-close').onclick = () => { PP.sfx.tap(); $('book').hidden = true; };
+  $('home-btn').onclick = () => { PP.sfx.tap(); const g = current && current.g; if (g && g.stages && !g.once) openMap(g); else goHome(); };
+  $('map-home').onclick = () => { PP.sfx.tap(); goHome(); };
+  $('work-btn').onclick = () => { PP.sfx.tap(); PP.rewards.open(); };
+  $('map-work').onclick = () => { PP.sfx.tap(); PP.rewards.open(); };
+  $('say-btn').onclick = () => {
+    PP.sfx.tap();
+    if (current && current.inst && current.inst.repeat) current.inst.repeat();
+  };
+  $('settings-btn').onclick = () => {
+    PP.sfx.tap();
+    $('opt-sound').checked = PP.data.opts.sound;
+    $('opt-voice').checked = PP.data.opts.voice;
+    $('settings').hidden = false;
+  };
+  $('opt-sound').onchange = (e) => { PP.data.opts.sound = e.target.checked; PP.save(); };
+  $('opt-voice').onchange = (e) => { PP.data.opts.voice = e.target.checked; PP.save(); if (!e.target.checked) PP.hush(); };
+  $('settings-close').onclick = () => { PP.sfx.tap(); $('settings').hidden = true; renderHub(); };
+
+  // ---------- players ----------
+  const playersEl = $('players');
+  function openPlayers() {
+    PP.hush();
+    PP.players.choose(null); // a grown-up's profile closes here
+    hub.hidden = true;
+    playersEl.hidden = false;
+    renderPlayers();
+  }
+  function renderPlayers() {
+    const box = $('plist');
+    box.innerHTML = '';
+    const card = (cls, big, name, sub, fn, locked) => {
+      const b = document.createElement('button');
+      b.className = 'pcard ' + cls;
+      if (locked) b.append(Object.assign(document.createElement('span'), { className: 'lock', textContent: '🔒' }));
+      for (const [c, text] of [['av', big], ['nm', name], ['st', sub]]) {
+        const s = document.createElement('span'); s.className = c; s.textContent = text; b.appendChild(s);
+      }
+      b.onclick = () => { PP.sfx.tap(); fn(); };
+      box.appendChild(b);
+    };
+    for (const p of PP.players.list()) card('', p.avatar, p.name, '★ ' + PP.totalStars(p.stars), async () => { if (p.kind !== 'adult' || await PP.adult.ask()) play(p.id); }, p.kind === 'adult');
+    card('new', '+', PP.t('newPlayer'), '', () => openEditor(null));
+    $('pnote').textContent = PP.t(PP.players.status()) || ''; // empty when all is saved online
+  }
+  function play(id) {
+    back = null;
+    PP.players.choose(id);
+    PP.setLang(PP.players.current().lang);
+    renderFlags();
+    playersEl.hidden = true;
+    hub.hidden = false;
+    renderHub();
+    if (PP.coins.on()) PP.sayOnce('cz_go');
+  }
+
+  let editing = null, avatar = '', kind = 'child';
+  const setKind = (k) => { kind = k; for (const b of $('kinds').children) b.setAttribute('aria-pressed', String(b.dataset.kind === k)); $('kind-text').textContent = PP.t('adult')[k + 'Text']; };
+  for (const b of $('kinds').children) b.onclick = () => { PP.sfx.tap(); setKind(b.dataset.kind); };
+  function openEditor(id) {
+    editing = id;
+    const p = id ? PP.players.get(id) : null;
+    for (const b of $('kinds').children) b.lastChild.textContent = PP.t('adult')[b.dataset.kind];
+    $('kinds').setAttribute('aria-label', PP.t('adult').kind); setKind(p ? p.kind : 'child');
+    const used = PP.players.list().map((x) => x.avatar);
+    avatar = p ? p.avatar : PP.players.AVATARS.find((a) => !used.includes(a)) || PP.players.AVATARS[0];
+    $('editor-title').textContent = PP.t(p ? 'changePlayer' : 'newPlayer');
+    $('player-name').maxLength = PP.players.NAME_MAX;
+    $('player-name').placeholder = PP.t('name');
+    $('player-name').value = p ? p.name : '';
+    const box = $('avatars');
+    box.innerHTML = '';
+    for (const a of PP.players.AVATARS) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = a;
+      b.setAttribute('aria-pressed', String(a === avatar));
+      b.onclick = () => {
+        PP.sfx.tap(); avatar = a;
+        for (const o of box.children) o.setAttribute('aria-pressed', String(o === b));
+      };
+      box.appendChild(b);
+    }
+    $('editor').hidden = false;
+    if (!p) $('player-name').focus();
+  }
+  $('editor-cancel').onclick = () => { PP.sfx.tap(); $('editor').hidden = true; };
+  $('editor-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $('player-name').value.trim();
+    if (!name) { $('player-name').focus(); PP.toast(PP.t('typeName')); return; }
+    $('player-name').blur();
+    const second = !editing && PP.coins.cfg().on && PP.players.list().some((p) => p.kind !== 'adult'); // or a new player would mean new coins
+    if ((kind === 'adult' || second) && !PP.adult.showing() && !await PP.adult.ask()) return; // a child can't make a grown-up's profile
+    $('editor').hidden = true;
+    if (editing) { PP.players.edit(editing, { name, avatar, kind }); PP.adult.redraw(); }
+    else play(PP.players.add(name, avatar, kind));
+  };
+  $('who-btn').onclick = () => { PP.sfx.tap(); openPlayers(); };
+
+  // Something arrived from another device
+  PP.players.onchange(() => {
+    PP.adult.refresh();
+    if (!playersEl.hidden) renderPlayers();
+    else if (!hub.hidden) {
+      if (!PP.players.currentId()) { $('settings').hidden = true; if (!PP.adult.showing()) { $('editor').hidden = true; openPlayers(); } }
+      else refreshHub();
+    }
+  });
+
+  document.addEventListener('pointerdown', () => PP.audioUnlock(), { once: true });
+
+  PP.setLang(PP.lang());
+  renderFlags();
+  openPlayers();
+  PP.players.connect();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) PP.hush(); });
+
+  // Leaving the grown-ups' page: back to where it was opened
+  function fromAdult() { if (PP.players.currentId()) { hub.hidden = false; playersEl.hidden = true; renderHub(); } else openPlayers(); }
+  $('adult-btn').onclick = $('progress-btn').onclick = $('set-adult').onclick = async () => { PP.sfx.tap(); $('settings').hidden = true; PP.adult.open(); };
+
+  window.PPApp = { win: (n) => onWin(current.g, current.level, n, 'run_win'), redraw: () => { if (!hub.hidden) renderHub(); }, openMap, openEditor, fromAdult, startGame, goHome, current: () => current }; // handy for testing
+}

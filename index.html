@@ -1,1 +1,218 @@
-<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Playland</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#5ec8f2;font:600 26px system-ui,sans-serif;color:#1d2b36">Em breve!</body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Leo's Playland</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2bb673">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Playland">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- HUB -->
+<section id="hub" class="screen">
+  <header class="topbar">
+    <div class="brand">
+      <img class="leo" src="art/leo.webp" alt="">
+      <h1>Leo's Playland</h1>
+    </div>
+    <div class="tb-right">
+      <span class="pill coin-pill" hidden><i>🪙</i> <b>0</b></span>
+      <button class="pill" id="stars-pill" aria-label="Sticker book"><i data-i="star" class="star"></i> <b id="star-count">0</b></button>
+      <button class="round" id="settings-btn" aria-label="Settings" data-i="gear-six"></button>
+    </div>
+  </header>
+
+  <div class="flags" role="group" aria-label="Português, English, Deutsch"></div>
+
+  <div class="hello">
+    <div class="bubble" id="leo-says">Hi! Pick a game!</div>
+    <button class="pill who" id="who-btn" aria-label="Change player"><span class="av" id="who-av"></span> <b id="who-name"></b></button>
+  </div>
+
+  <button class="progress-btn" id="progress-btn" hidden>📊 <b data-t="adultSee"></b></button>
+
+  <main class="cards" id="cards"></main>
+
+  <div class="parade" id="parade" hidden></div>
+  <div class="dock">
+    <button class="book-btn" id="work-btn"><i>🛠️</i> <b data-t="workshop"></b><em id="work-dot" hidden></em></button>
+    <button class="book-btn" id="book-btn"><i>📒</i> <b data-t="stickers"></b></button>
+  </div>
+</section>
+
+<!-- STAGE MAP -->
+<section id="map" class="screen" hidden>
+  <header class="map-top">
+    <button class="round" id="map-home" aria-label="Back home" data-i="house"></button>
+    <div class="map-name"><b id="map-title"></b><span id="map-count"></span></div>
+    <span class="pill coin-pill" hidden><i>🪙</i> <b>0</b></span>
+    <button class="round sun" id="map-work" aria-label="Workshop" data-i="hammer"></button>
+  </header>
+  <div class="map-body" id="map-body"></div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen" hidden>
+  <div class="hud">
+    <div class="hud-left"><button class="round" id="home-btn" aria-label="Back home" data-i="house"></button><i class="now-flag" data-flag></i></div>
+    <div class="hud-mid" id="hud-mid"></div>
+    <button class="round" id="say-btn" aria-label="Say it again" data-i="speaker-high"></button>
+  </div>
+  <span class="pill coin-pill" id="coin-hud" hidden><i>🪙</i> <b>0</b></span>
+  <div id="stage"></div>
+</section>
+
+<!-- OVERLAYS -->
+<div id="win" class="overlay" hidden>
+  <div class="card-pop win-card">
+    <img class="win-leo" src="art/leo-talk.webp" alt="">
+    <div class="win-stars" id="win-stars"></div>
+    <h2 id="win-title">Hooray!</h2>
+    <p id="win-text"></p>
+    <div class="win-friend" id="win-friend" hidden></div>
+    <div class="win-parts" id="win-parts"></div>
+    <button class="win-next" id="win-next"></button>
+    <div class="row">
+      <button class="big-btn go" id="next-btn"><i data-i="play"></i> <span data-t="next"></span></button>
+      <button class="big-btn alt" id="again-btn" aria-label="Again" data-i="arrow-counter-clockwise"></button>
+      <button class="big-btn alt" id="win-map-btn" aria-label="Map" data-i="map-trifold"></button>
+      <button class="big-btn alt" id="win-home-btn" aria-label="Home" data-i="house"></button>
+    </div>
+  </div>
+</div>
+
+<div id="no-coins" class="overlay" hidden>
+  <div class="card-pop">
+    <img class="win-leo" src="art/leo-talk.webp" alt="">
+    <div class="nc-pic" id="nc-pic"></div>
+    <h2 id="nc-title"></h2>
+    <p id="nc-text"></p>
+    <div class="row">
+      <button class="big-btn go" id="nc-win"><i>🪙</i> <span data-t="coinsWin"></span></button>
+      <button class="big-btn alt" id="nc-home" aria-label="Home" data-i="house"></button>
+    </div>
+  </div>
+</div>
+
+<div id="book" class="overlay" hidden>
+  <div class="card-pop wide">
+    <h2 data-t="myStickers"></h2>
+    <p id="book-text"></p>
+    <div class="stickers" id="stickers"></div>
+    <button class="big-btn go" id="book-close">OK</button>
+  </div>
+</div>
+
+<div id="workshop" class="overlay" hidden>
+  <div class="card-pop wide work">
+    <h2 data-t="workshop"></h2>
+    <p data-t="workText"></p>
+    <div id="work-bag"></div>
+    <div class="work-friends" id="work-friends" hidden></div>
+    <div class="work-list" id="work-list"></div>
+    <button class="big-btn go" id="work-close">OK</button>
+  </div>
+</div>
+
+<div id="settings" class="overlay" hidden>
+  <div class="card-pop">
+    <h2 data-t="settings"></h2>
+    <label class="toggle"><input type="checkbox" id="opt-sound" checked> <span data-t="sounds"></span></label>
+    <label class="toggle"><input type="checkbox" id="opt-voice" checked> <span data-t="voice"></span></label>
+    <button class="big-btn alt small" id="set-adult">🔒 <span data-t="adultBtn"></span></button>
+    <button class="big-btn go" id="settings-close" data-t="done"></button>
+  </div>
+</div>
+
+<!-- LESSON CARD -->
+<div id="lesson" class="overlay" hidden>
+  <div class="card-pop lesson">
+    <div id="lesson-stage"></div>
+    <div class="row">
+      <button class="big-btn alt" id="lesson-again" aria-label="Say it again" data-i="speaker-high"></button>
+      <button class="big-btn go" id="lesson-go" aria-label="Play" data-i="play"></button>
+    </div>
+  </div>
+</div>
+
+<!-- PLAYERS -->
+<section id="players" class="screen" hidden><div style="position:absolute;right:10px;bottom:4px;font-size:12px;opacity:.75;pointer-events:none">Versão 29.12.2026</div>
+  <img class="leo" src="art/leo.webp" alt="">
+  <h1 data-t="who"></h1>
+  <div class="plist" id="plist"></div>
+  <div class="flags" role="group" aria-label="Português, English, Deutsch"></div>
+  <p class="pnote" id="pnote" role="status"></p>
+  <button class="pill adult-btn" id="adult-btn">🔒 <b data-t="adultBtn"></b></button>
+</section>
+
+<!-- GROWN-UPS -->
+<section id="adult" class="screen" hidden><div class="ad-page" id="adult-page"></div></section>
+
+<div id="editor" class="overlay" hidden>
+  <form class="card-pop" id="editor-form">
+    <h2 id="editor-title">New player</h2>
+    <input id="player-name" type="text" placeholder="Name" aria-label="Name" autocomplete="off" autocapitalize="words" spellcheck="false">
+    <div class="seg kinds" id="kinds" role="group"><button type="button" data-kind="child">🧒 <span></span></button><button type="button" data-kind="adult">🔒 <span></span></button></div>
+    <p class="soft" id="kind-text"></p>
+    <div class="avatars" id="avatars" role="group" aria-label="Picture"></div>
+    <div class="row">
+      <button type="button" class="big-btn alt" id="editor-cancel" data-t="cancel"></button>
+      <button type="submit" class="big-btn go" data-t="save"></button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<canvas id="confetti"></canvas>
+
+
+<script src="js/core.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/art-index.js"></script>
+<script src="js/props-index.js"></script>
+<script src="js/art.js"></script>
+<script src="js/look.js"></script>
+<script src="js/words.js"></script>
+<script src="js/play-words.js"></script>
+<script src="js/adult-words.js"></script>
+<script src="js/tutor-words.js"></script>
+<script src="js/tutor-answers.js"></script>
+<script src="js/show-facts.js"></script>
+<script src="js/quiz-facts.js"></script>
+<script src="js/voice-index.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/players.js"></script>
+<script src="js/log.js"></script>
+<script src="js/coins.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/tutor-kit.js"></script>
+<script src="js/tutor-math.js"></script>
+<script src="js/tutor-world.js"></script>
+<script src="js/tutor-free.js"></script>
+<script src="js/tutor-talk.js"></script>
+<script src="js/tutor.js"></script>
+<script src="backup.js"></script>
+<script src="js/adult.js"></script>
+<script src="js/rewards.js"></script>
+<script src="js/map.js"></script>
+<script src="games/quiz.js"></script>
+<script src="games/crowd-run.js"></script>
+<script src="games/buddy-blocks.js"></script>
+<script src="games/letter-pals.js"></script>
+<script src="games/car-jam.js"></script>
+<script src="games/grow.js"></script>
+<script src="games/color-train.js"></script>
+<script src="games/rescue-show.js"></script>
+<script src="js/app.js"></script>
+<script src="offline.js"></script>
+</body>
+</html>
