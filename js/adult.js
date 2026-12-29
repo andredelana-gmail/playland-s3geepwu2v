@@ -59,8 +59,8 @@
     return l ? `${T().lesson}: ${tu().titles[l.id]}` : n >= 100 ? `${tu().free}: ${tu().mods[n - 100] || ''}` : { 90: tu().review, 91: tu().place, 92: tu().talk }[n] || g[0];
   }
   const OPS = 'cpmxdl', GAME = { run: 'crowd-run', ct: 'color-train' }; // topics: run_p, ct_l ...
-  const group = (k) => { if (k === 'sh' || /^(run|ct)_[cpmxdl]$|^qz_[mnbwvalfg]$/.test(k)) return k; const l = /^t_/.test(k) && lesson(k.slice(2)); return l ? 'mod' + l.mod : null; };
-  const groupName = (g) => (g.startsWith('qz_') ? `${PP.t('quizTopics').qz}: ${PP.t('quizTopics')[g.slice(3)]}` : g === 'sh' ? PP.t('playTopics').sh : g.startsWith('mod') ? `${T().lesson}: ${tu().mods[+g.slice(3)]}` : `${PP.t('games')[GAME[g.split('_')[0]]][0]}: ${T().ops[OPS.indexOf(g.slice(-1))]}`);
+  const group = (k) => { if (k === 'sh' || k === 'lab' || /^(run|ct)_[cpmxdl]$|^qz_[mnbwvalfg]$/.test(k)) return k; const l = /^t_/.test(k) && lesson(k.slice(2)); return l ? 'mod' + l.mod : null; };
+  const groupName = (g) => (g.startsWith('qz_') ? `${PP.t('quizTopics').qz}: ${PP.t('quizTopics')[g.slice(3)]}` : g === 'sh' || g === 'lab' ? PP.t('playTopics')[g] : g.startsWith('mod') ? `${T().lesson}: ${tu().mods[+g.slice(3)]}` : `${PP.t('games')[GAME[g.split('_')[0]]][0]}: ${T().ops[OPS.indexOf(g.slice(-1))]}`);
   const topicName = (k) => { const l = /^t_/.test(k) && lesson(k.slice(2)); return l ? `${T().lesson}: ${tu().titles[l.id]}` : groupName(k); };
   const reason = (w) => (!w ? '' : w.startsWith('ten_') ? tu().miss[w.slice(4)] || '' : PP.known(w) ? PP.phrase(w) : '');
   const time = (s) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`);

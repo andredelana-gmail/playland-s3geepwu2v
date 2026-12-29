@@ -161,7 +161,7 @@
     const bGlass = tool('magnifying-glass', 'helpOne', useGlass), bBuoy = tool('lifebuoy', 'helpSave', useBuoy);
     body.append(words, prompt); top.append(face, body, price); top.onclick = () => repeat(); foot.append(grid, help); ui.append(top, foot); stage.append(ui); ui.classList.add('off');
     function tools() { bGlass.lastChild.textContent = glass; bBuoy.lastChild.textContent = buoy; bGlass.disabled = !glass || S.phase !== 'ask' || grid.querySelectorAll('button:not([disabled])').length < 3; bBuoy.disabled = !buoy || shield || S.phase !== 'ask'; bBuoy.classList.toggle('on', shield); }
-    const hud = () => api.mission({ emoji: S.hero, count: `${S.safe}/${S.goal}`, coins: pays ? S.got : null });
+    const hud = () => api.mission({ emoji: S.hero, count: `${S.safe}/${S.goal}` });
     const speak = (q) => [q.key, q.tail];
     // The next question is made ahead, so its voice is there when it is asked
     let ahead = null; const files = (q) => [...new Set([...speak(q), q.why, 'qz_go'].filter(Boolean).map(PP.voiceFile))];

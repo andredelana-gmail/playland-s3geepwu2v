@@ -1,17 +1,18 @@
 // Coins: one coin is one minute of play. Every child gets new coins each day (they don't add up), and can win
-// more with the questions of the Rescue Show, up to a limit. The questions, the lessons and the workshop are free,
-// and grown-ups' profiles never pay. The amounts are set on the grown-ups' page and kept on this device.
+// more by learning (Rescue Show, lessons, lab), up to a limit. All of that is free,
+// and grown-ups' profiles have coins too, but may go on without. The amounts are set on the grown-ups' page and kept on this device.
 PP.coins = (() => {
   const KEY = 'leo-coins-v1', BASE = { on: true, day: 30, earn: 30, keep: false }, MIN = 60, OVER = 300, IDLE = 60000;
   const $ = (id) => document.getElementById(id), T = () => PP.t('coins');
-  let all = {}, running = false, over = 0, touched = Date.now(), won = 0;
+  let all = {}, running = false, over = 0, touched = Date.now(), won = 0, again = 0;
   try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {} };
   const cfg = () => ({ ...BASE, ...(PP.data.coins || {}) });
   const set = (o) => { PP.data.coins = { ...cfg(), ...o }; PP.save(); };
-  const free = (g) => g === PP.tutor || g === PP.trip || g.id === 'rescue-show';
-  // Does this player use coins at all?
-  const on = (id = PP.players.currentId()) => { const p = id && PP.players.get(id); return !!p && p.kind !== 'adult' && cfg().on; };
+  const free = (g) => g === PP.tutor || g.side || g.id === 'rescue-show';
+  // Every profile has coins. Only a child has to stop when they are gone; a grown-up can go on and test
+  const on = (id = PP.players.currentId()) => !!(id && PP.players.get(id)) && cfg().on;
+  const stops = () => PP.players.current().kind !== 'adult';
   function wallet(id = PP.players.currentId()) { // { day, base: today's coins, extra: won or given, won: won today, secs: played of the coin in use, used: seconds played today }
     const day = PP.log.dayOf(new Date()), w = all[id];
     if (w && w.day === day) return w;
@@ -24,19 +25,24 @@ PP.coins = (() => {
     if (!on()) return 0;
     const w = wallet(), k = Math.min(n, room()); w.extra += k; w.won += k; won += k; keep(); draw(); return k;
   }
+  // Lessons: a coin for every answer that is right at once, and three for finishing a new one. A lesson done before pays three at most
+  function lesson(right, old, n = 1) {
+    if (!right || (old && again >= 3)) return 0; if (old) { n = Math.min(n, 3 - again); again += n; }
+    const k = earn(n); if (k) { const e = document.createElement('div'); e.className = 'coin-fly'; e.innerHTML = `<i>🪙</i><b>+${k}</b>`; document.getElementById('game').append(e); setTimeout(() => e.remove(), 1700); setTimeout(() => PP.sfx.coin(2), 250); } return k;
+  }
   function draw() {
-    const show = on(); for (const e of document.querySelectorAll('.coin-pill')) { e.hidden = !show || (e.id === 'coin-hud' && !(running && left() <= 5)); if (show) e.querySelector('b').textContent = left(); }
+    const show = on(); for (const e of document.querySelectorAll('.coin-pill')) { e.hidden = !show; if (!show) continue; const b = e.querySelector('b'), n = String(left()); e.classList.toggle('low', left() <= 5); if (b.textContent !== n) { const up = +n > +b.textContent; b.textContent = n; e.classList.remove('up', 'down'); void e.offsetWidth; e.classList.add(up ? 'up' : 'down'); } }
   }
   // Before a stage: true when it may start. Otherwise the panel opens
   function enter(g) {
-    running = false; over = 0; won = 0; touched = Date.now();
+    running = false; over = 0; won = 0; again = 0; touched = Date.now();
     if (!on() || free(g)) { draw(); return true; }
-    if (left() < 1) { if (!$('game').hidden) PPApp.goHome(); out(); return false; }
+    if (left() < 1 && stops()) { if (!$('game').hidden) PPApp.goHome(); out(); return false; }
     running = true; draw(); return true;
   }
   function leave() { running = false; keep(); draw(); }
   function out() {
-    const can = room() > 0; PP.sfx.tap(); $('no-coins').hidden = false; $('nc-title').textContent = can ? T().out : T().done; $('nc-text').textContent = PP.phrase(can ? 'cz_out' : 'cz_done'); $('nc-pic').textContent = can ? '🪙' : '🌙'; $('nc-win').hidden = !can;
+    const can = room() > 0; PP.sfx.tap(); $('no-coins').hidden = false; $('nc-title').textContent = can ? T().out : T().done; $('nc-text').textContent = PP.phrase(can ? 'cz_out' : 'cz_done'); $('nc-pic').textContent = can ? '🪙' : '🌙'; $('nc-win').hidden = $('nc-lesson').hidden = !can;
     PP.say(can ? 'cz_out' : 'cz_done');
   }
   setInterval(() => {
@@ -44,8 +50,8 @@ PP.coins = (() => {
     if (!on()) { running = false; draw(); return; }
     const w = wallet(); w.used++;
     if (left() > 0) {
-      if (++w.secs >= MIN) { w.secs = 0; if (w.base > 0) w.base--; else w.extra--; draw(); if (left() < 1) { PP.toast('🪙 ' + PP.phrase('cz_low'), 5000); PP.sayOnce('cz_low'); } }
-    } else if (++over >= OVER) { running = false; keep(); PPApp.goHome(); out(); return; } // the stage could be finished; now it is enough
+      if (++w.secs >= MIN) { w.secs = 0; if (w.base > 0) w.base--; else w.extra--; draw(); if (left() < 1 && stops()) { PP.toast('🪙 ' + PP.phrase('cz_low'), 5000); PP.sayOnce('cz_low'); } }
+    } else if (stops() && ++over >= OVER) { running = false; keep(); PPApp.goHome(); out(); return; } // the stage could be finished; now it is enough
     if (w.used % 10 === 0) keep();
   }, 1000);
   addEventListener('pointerdown', () => { touched = Date.now(); }, true);
@@ -53,6 +59,7 @@ PP.coins = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else if (PP.players.currentId()) draw(); }); // it may be a new day
 
   $('nc-win').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.openMap(PP.games.find((g) => g.id === 'rescue-show')); };
+  $('nc-lesson').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.startGame(PP.tutor, 0); };
   $('nc-home').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.goHome(); };
 
   // For the grown-ups' page
@@ -67,5 +74,5 @@ PP.coins = (() => {
     }
     return sec;
   }
-  return { on, left, room, earn, enter, leave, draw, panel, cfg, set, wallet, won: () => won, forget: (id) => { delete all[id]; keep(); }, _run: () => ({ running, over }) };
+  return { on, left, room, earn, lesson, enter, leave, draw, panel, cfg, set, wallet, won: () => won, forget: (id) => { delete all[id]; keep(); }, _run: () => ({ running, over }) };
 })();

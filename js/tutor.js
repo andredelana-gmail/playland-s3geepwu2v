@@ -144,14 +144,14 @@
   const running = (S, work) => { PP.talk.inLesson(S, bar()); work.catch((e) => console.error(e)); return { stop: S.stop, repeat: S.repeat, _S: S }; };
   function lesson(stage, api, l) {
     const S = PP.lesson.session(stage, MODS[l.mod]);
-    return running(S, PP.lesson.teach(S, l, 'm' + l.mod, (note, stars) => { PP.players.taught(l.id, note); api.win(stars, l.id + '_c'); }));
+    return running(S, PP.lesson.teach(S, l, 'm' + l.mod, (note, stars) => { if (note.done && !(notes()[l.id] || {}).done) PP.coins.lesson(true, false, 3); PP.players.taught(l.id, note); api.win(stars, l.id + '_c'); }));
   }
   const askOne = async (S, l, d) => { await PP.voiceReady(['tutor', 'm' + l.mod]); S.reset(); const [kit, args] = l.gen(d); S.kit = kit; S.asked++; S.slip = null; const r = await PP.kits[kit](S, args); PP.log.answer('t_' + l.id, r.first, { ...S.slip, w: r.why }); return r.first; };
   function review(stage, api) { // a minute with things learned days ago
     const S = PP.lesson.session(stage, MODS[7]), list = dueNow().slice(0, 5);
     return running(S, (async () => {
       await PP.voiceReady(['tutor']); await S.pause(200); await S.say('rv_hi', true); let good = 0;
-      for (const l of list) { const right = await askOne(S, l, 1); if (right) good++; PP.players.remembered(l.id, right); }
+      for (const l of list) { const right = await askOne(S, l, 1); PP.coins.lesson(right, false); if (right) good++; PP.players.remembered(l.id, right); }
       S.reset(); await S.say('rv_end', true); api.win(good >= list.length - 1 ? 3 : 2, 'rv_end');
     })());
   }
@@ -236,7 +236,8 @@
     };
     const answer = (list) => new Promise((ok) => { ctl.innerHTML = ''; for (const n of list) button('tu-num', String(n), () => { PP.sfx.tap(); ok(n); }).dataset.n = n; });
     const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-    function note(skill, first, why) { PP.log.answer('t_ten', first, { w: 'ten_' + why }); took.ok[skill][1]++; if (first) took.ok[skill][0]++; else if (why) took.miss[why]++; }
+    const was = !!(notes().ten || {}).done;
+    function note(skill, first, why) { PP.coins.lesson(first, was); PP.log.answer('t_ten', first, { w: 'ten_' + why }); took.ok[skill][1]++; if (first) took.ok[skill][0]++; else if (why) took.miss[why]++; }
     const near = (n) => shuffle([n, n - 1, n + 1]);
 
     // How many are here?
@@ -348,6 +349,7 @@
         const x = [14, 13, 16, 12][i * 2], y = [14, 13, 16, 12][i * 2 + 1], a = await build(x, { live: true }), b = await read(y); done = a && b;
       }
       const all = Object.values(took.ok).reduce((s, [a, b]) => [s[0] + a, s[1] + b], [0, 0]), stars = !done ? 1 : all[0] === all[1] ? 3 : 2;
+      if (done && !was) PP.coins.lesson(true, false, 3);
       PP.players.taught('ten', { done, ok: took.ok, miss: took.miss, secs: Math.round((Date.now() - t0) / 1000) });
       st.beat = 'end'; st.dance = true; st.target = 0; await settle(2, 9); await say('tu_end', true);
       api.win(stars, 'tu_win');

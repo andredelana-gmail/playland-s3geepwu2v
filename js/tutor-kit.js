@@ -173,12 +173,13 @@
   // ---------- the shape of every lesson ----------
   // play first -> find the level -> practise, harder or easier after each answer -> on your own
   async function teach(S, L, part, finish) {
-    const kits = PP.kits, ok = { learn: [0, 0], alone: [0, 0] }, miss = {}, used = [];
+    const kits = PP.kits, ok = { learn: [0, 0], alone: [0, 0] }, miss = {}, used = [], was = !!(PP.players.current().tutor[L.id] || {}).done; // done before: pays less
     const one = async (d, where) => {
       let q; for (let i = 0; i < 12; i++) { q = L.gen(d); if (!used.includes(JSON.stringify(q))) break; }
       used.push(JSON.stringify(q)); if (used.length > 6) used.shift();
       S.reset(); S.asked++; S.kit = q[0]; S.slip = null;
       const r = await kits[q[0]](S, q[1]);
+      PP.coins.lesson(r.first, was);
       PP.log.answer('t_' + L.id, r.first, { ...S.slip, w: r.why });
       ok[where][1]++; if (r.first) ok[where][0]++; else if (r.why) miss[r.why] = (miss[r.why] || 0) + 1;
       return r.first;

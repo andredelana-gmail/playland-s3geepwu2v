@@ -65,9 +65,8 @@
   <div class="hud">
     <div class="hud-left"><button class="round" id="home-btn" aria-label="Back home" data-i="house"></button><i class="now-flag" data-flag></i></div>
     <div class="hud-mid" id="hud-mid"></div>
-    <button class="round" id="say-btn" aria-label="Say it again" data-i="speaker-high"></button>
+    <div class="hud-left"><span class="pill coin-pill" id="coin-hud" hidden><i>🪙</i> <b>0</b></span><button class="round" id="say-btn" aria-label="Say it again" data-i="speaker-high"></button></div>
   </div>
-  <span class="pill coin-pill" id="coin-hud" hidden><i>🪙</i> <b>0</b></span>
   <div id="stage"></div>
 </section>
 
@@ -98,6 +97,7 @@
     <p id="nc-text"></p>
     <div class="row">
       <button class="big-btn go" id="nc-win"><i>🪙</i> <span data-t="coinsWin"></span></button>
+      <button class="big-btn sun" id="nc-lesson"><i>🎓</i> <span data-t="lesson"></span></button>
       <button class="big-btn alt" id="nc-home" aria-label="Home" data-i="house"></button>
     </div>
   </div>
@@ -146,7 +146,7 @@
 </div>
 
 <!-- PLAYERS -->
-<section id="players" class="screen" hidden><div style="position:absolute;right:10px;bottom:4px;font-size:12px;opacity:.75;pointer-events:none">Versão 29.12.2026 (2)</div>
+<section id="players" class="screen" hidden><div style="position:absolute;right:10px;bottom:4px;font-size:12px;opacity:.75;pointer-events:none">Versão 29.12.2026 (4)</div>
   <img class="leo" src="art/leo.webp" alt="">
   <h1 data-t="who"></h1>
   <div class="plist" id="plist"></div>
@@ -189,6 +189,7 @@
 <script src="js/tutor-answers.js"></script>
 <script src="js/show-facts.js"></script>
 <script src="js/quiz-facts.js"></script>
+<script src="js/lab-facts.js"></script>
 <script src="js/voice-index.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/players.js"></script>
@@ -207,6 +208,7 @@
 <script src="js/map.js"></script>
 <script src="games/quiz.js"></script>
 <script src="games/rescue-show.js"></script>
+<script src="games/lab.js"></script>
 <script src="games/crowd-run.js"></script>
 <script src="games/buddy-blocks.js"></script>
 <script src="games/letter-pals.js"></script>

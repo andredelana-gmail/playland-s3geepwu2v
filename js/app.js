@@ -5,6 +5,7 @@
   let current = null; // { game, level, inst }
   // ---------- hub ----------
   const cards = [PP.tutor, ...PP.games];
+  const earns = (g) => !!g.worth || g === PP.tutor;
   const reached = (g) => PP.levelReached(g.id);
   function progress(g, b) { // how far this player is, in words and as a bar
     const total = g.stages || PP.LESSONS.length, n = g.stages ? Math.min(reached(g), total) : g.done();
@@ -13,16 +14,19 @@
   }
   function renderHub() {
     const box = $('cards');
-    box.replaceChildren(...cards.map((g, i) => {
+    const paid = PP.coins.on(), head = (k) => { const h = document.createElement('h3'); h.className = 'hub-head ' + k; h.innerHTML = k === 'earns' ? '<b>+</b><i>🪙</i><i>🪙</i><i>🪙</i><span></span>' : '<b>−</b><i>🪙</i><span></span>'; h.lastChild.textContent = PP.t(k); return h; };
+    const list = cards.map((g, i) => {
       const [title, sub] = PP.t('games')[g.id], b = document.createElement('button');
       b.className = 'gcard' + (g.wide ? ' wide' : ''); b.dataset.game = g.id;
       b.style.setProperty('--c1', g.colors[0]); b.style.setProperty('--c3', g.colors[1]); b.style.setProperty('--n', i);
       b.innerHTML = `<img src="art/key/${g.id}.webp" alt=""><span class="label"><b></b><span></span><span class="bar"><i></i></span></span><span class="lvl">${PP.icon('star')}<b></b></span>`;
-      if (g.worth && PP.coins.on()) b.append(Object.assign(document.createElement('i'), { className: 'pays', textContent: '🪙' }));
+      if (paid) b.append(Object.assign(document.createElement('i'), { className: 'pays' + (earns(g) ? '' : ' cost'), textContent: earns(g) ? '+🪙' : '−🪙' }));
       b.querySelector('.label b').textContent = title; b.querySelector('.label span').textContent = sub;
       b.addEventListener('click', () => { PP.sfx.tap(); if (g.stages) openMap(g); else startGame(g, 0); });
       return b;
-    }));
+    });
+    box.classList.toggle('split', paid); // what gives coins first, then what costs them
+    if (paid) { const a = cards.map((g) => earns(g)); box.replaceChildren(head('earns'), ...list.filter((b, i) => a[i]), head('costs'), ...list.filter((b, i) => !a[i])); } else box.replaceChildren(...list);
     refreshHub();
     const me = PP.players.current();
     $('leo-says').textContent = `${PP.t('hi')}, ${me.name}! ${PP.t('pick')}`;
@@ -81,7 +85,7 @@
   }
   function launch(g, level) {
     stopGame();
-    if (g !== PP.trip) back = { g, level };
+    if (!g.side) back = { g, level };
     $('win').hidden = true;
     hub.hidden = true;
     const fresh = gameEl.hidden;
@@ -128,7 +132,7 @@
     $('who-av').textContent = me.avatar;
     $('who-name').textContent = me.name;
     $('work-dot').hidden = !PP.rewards.waiting();
-    for (const b of $('cards').children) progress(cards.find((g) => g.id === b.dataset.game), b);
+    for (const b of $('cards').querySelectorAll('.gcard')) progress(cards.find((g) => g.id === b.dataset.game), b);
   }
 
   window.addEventListener('popstate', () => {
@@ -154,7 +158,7 @@
     if (!current || current.g !== g) return;
     const stickersBefore = Math.floor(PP.totalStars() / 5), partsBefore = PP.rewards.won(), firstTrip = g === PP.trip && !PP.rewards.tripStars(level);
     PP.setStars(g.id, level, stars);
-    if (g !== PP.trip) back = { g, level, won: true };
+    if (!g.side) back = { g, level, won: true };
     PP.log.won(stars);
     const stickersAfter = Math.floor(PP.totalStars() / 5);
     const cheer = PP.pick(CHEERS);
@@ -178,10 +182,11 @@
       PP.sfx.fanfare();
       PP.confetti();
       if (stickersAfter > stickersBefore) {
-        setTimeout(() => PP.toast(PP.t('newSticker') + ' ' + PP.STICKERS[(stickersAfter - 1) % PP.STICKERS.length], 2600), 900);
+        $('win').classList.add('hold'); // nobody taps past the present
+        setTimeout(() => { $('win').classList.remove('hold'); if (current && current.g === g && !$('win').hidden) PP.gift(sticker(stickersAfter - 1)); }, 1700);
       }
     }, 700);
-    const trip = g === PP.trip && back; // after an expedition, on with the game that was being played
+    const trip = g.side && back; // after an expedition, on with the game that was being played
     $('next-btn').hidden = !!g.once && !trip;
     $('next-btn').onclick = () => { PP.sfx.tap(); if (trip) goBack(); else startGame(g, g.next ? g.next(level) : level + 1); };
     $('win-map-btn').hidden = !g.stages || !!g.once;
@@ -193,15 +198,22 @@
   }
 
   // ---------- sticker book ----------
-  function openBook() {
+  const SHEET = PP.STICKERS.length, shiny = (n) => n >= SHEET || n % 10 === 9; // every tenth one shines; after the last one the book fills again, in gold
+  function sticker(n) { // the present for a new one
+    const next = PP.STICKERS[(n + 1) % SHEET];
+    return { pic: PP.STICKERS[n % SHEET], title: PP.t(shiny(n) ? 'shiny' : 'newSticker'), wrap: '🎁', gold: shiny(n), next: `${PP.t('nextStick')}:`, shadow: next, go: { icon: '📒', text: PP.t('stick'), fn: () => openBook(n) } };
+  }
+  function openBook(fresh) {
     PP.sfx.tap();
     const got = Math.floor(PP.totalStars() / 5);
     const box = $('stickers');
     box.innerHTML = '';
     PP.STICKERS.forEach((s, i) => {
       const d = document.createElement('div');
-      d.className = 'stk ' + (i < got ? 'got' : 'locked');
-      d.textContent = i < got ? s : '?';
+      d.className = 'stk ' + (i < got ? 'got' : 'locked') + (i < got && (shiny(i) || i < got - SHEET) ? ' gold' : '') + (i === got % SHEET && i >= got ? ' soon' : '');
+      d.textContent = s; // the ones still to win are shadows
+      if (i >= got) d.setAttribute('aria-label', '?');
+      if (Number.isInteger(fresh) && i === fresh % SHEET) { d.classList.add('fresh'); setTimeout(() => { d.scrollIntoView({ block: 'center', behavior: 'smooth' }); PP.sfx.clang(2); }, 250); }
       d.style.animationDelay = (i * 0.3) + 's';
       box.appendChild(d);
     });
@@ -210,9 +222,29 @@
     $('book').hidden = false;
   }
 
+  // ---------- a present on the whole screen: a new sticker, a finished invention ----------
+  // It shakes, Leo taps it, and out it comes. { pic, title, text, wrap, gold, next, shadow, go: { icon, text, fn } }
+  PP.gift = (o) => {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const over = el('div', 'gift' + (o.gold ? ' gold' : '')), rays = el('div', 'rays'), wrap = el('button', 'gift-wrap', o.wrap), hint = el('b', 'gift-hint', PP.t('open')); wrap.type = 'button'; wrap.setAttribute('aria-label', PP.t('open'));
+    over.append(rays, wrap, hint); document.body.append(over); PP.sfx.up(4); let open = false;
+    const off = () => over.remove(); addEventListener('popstate', off, { once: true });
+    over.onclick = () => {
+      if (open) return; open = true; wrap.classList.add('burst'); hint.remove(); PP.sfx.whoosh();
+      setTimeout(() => {
+        wrap.remove(); over.classList.add('open'); PP.sfx.fanfare(); PP.confetti(o.gold ? 160 : 110);
+        const pic = el('div', 'gift-pic', o.pic), row = el('div', 'row'), ok = el('button', 'big-btn go'), later = el('button', 'big-btn alt'); ok.type = later.type = 'button'; later.setAttribute('aria-label', PP.t('done')); later.textContent = 'OK';
+        ok.append(el('i', '', o.go.icon), el('span', '', o.go.text)); ok.onclick = (e) => { e.stopPropagation(); PP.sfx.tap(); off(); o.go.fn(); }; later.onclick = (e) => { e.stopPropagation(); PP.sfx.tap(); off(); };
+        over.append(el('h2', '', o.title), pic); if (o.text) over.append(el('p', '', o.text)); if (o.shadow) { const n = el('p', 'gift-next', o.next); n.append(el('i', '', o.shadow)); over.append(n); }
+        row.append(ok, later); over.append(row);
+      }, 380);
+    };
+    return over;
+  };
+
   // ---------- wiring ----------
-  $('book-btn').onclick = openBook;
-  $('stars-pill').onclick = openBook;
+  $('book-btn').onclick = () => openBook();
+  $('stars-pill').onclick = () => openBook();
   $('book-close').onclick = () => { PP.sfx.tap(); $('book').hidden = true; };
   $('home-btn').onclick = () => { PP.sfx.tap(); const g = current && current.g; if (g && g.stages && !g.once) openMap(g); else goHome(); };
   $('map-home').onclick = () => { PP.sfx.tap(); goHome(); };
