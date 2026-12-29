@@ -18,6 +18,7 @@
       b.className = 'gcard' + (g.wide ? ' wide' : ''); b.dataset.game = g.id;
       b.style.setProperty('--c1', g.colors[0]); b.style.setProperty('--c3', g.colors[1]); b.style.setProperty('--n', i);
       b.innerHTML = `<img src="art/key/${g.id}.webp" alt=""><span class="label"><b></b><span></span><span class="bar"><i></i></span></span><span class="lvl">${PP.icon('star')}<b></b></span>`;
+      if (g.worth && PP.coins.on()) b.append(Object.assign(document.createElement('i'), { className: 'pays', textContent: '🪙' }));
       b.querySelector('.label b').textContent = title; b.querySelector('.label span').textContent = sub;
       b.addEventListener('click', () => { PP.sfx.tap(); if (g.stages) openMap(g); else startGame(g, 0); });
       return b;
@@ -143,6 +144,7 @@
     box.className = 'mission';
     if (m.emoji) { const e = document.createElement('span'); e.className = 'em'; e.textContent = m.emoji; box.appendChild(e); }
     if (m.text) { const t = document.createElement('span'); t.textContent = m.text; box.appendChild(t); }
+    if (m.coins != null) { const c = document.createElement('span'); c.className = 'got'; c.textContent = `🪙 ${m.coins}`; box.appendChild(c); }
     if (m.count != null) { const c = document.createElement('span'); c.className = 'count'; c.textContent = m.count; box.appendChild(c); }
     mid.appendChild(box);
   }
@@ -159,7 +161,7 @@
     $('win-title').textContent = PP.SAY[PP.lang()][cheer];
     $('win-text').textContent = PP.SAY[PP.lang()][msg] || '';
     PP.rewards.showWin(partsBefore);
-    if (g.id === 'quiz' && PP.coins.won()) { const c = document.createElement('div'); c.className = 'won'; c.innerHTML = `<i>🪙</i><b>+${PP.coins.won()}</b>`; $('win-parts').prepend(c); }
+    if (PP.coins.won()) { const c = document.createElement('div'); c.className = 'won'; c.innerHTML = `<i>🪙</i><b>+${PP.coins.won()}</b>`; $('win-parts').prepend(c); }
     $('win-friend').hidden = !firstTrip;
     if (firstTrip) $('win-friend').replaceChildren(Object.assign(document.createElement('i'), { textContent: PP.trip.friend(level) }), Object.assign(document.createElement('b'), { textContent: PP.t('joined') }));
     const ws = $('win-stars');
@@ -224,7 +226,16 @@
     PP.sfx.tap();
     $('opt-sound').checked = PP.data.opts.sound;
     $('opt-voice').checked = PP.data.opts.voice;
+    $('sound-say').textContent = ''; soundMode();
     $('settings').hidden = false;
+  };
+  // Sound test: the same phrase over two outputs. The one pressed last stays in use
+  const soundMode = () => { for (const m of 'ab') $('sound-' + m).setAttribute('aria-pressed', String((m === 'b') === !!PP.data.opts.media)); };
+  for (const m of 'ab') $('sound-' + m).onclick = async () => {
+    PP.data.opts.media = m === 'b'; PP.data.opts.sound = PP.data.opts.voice = $('opt-sound').checked = $('opt-voice').checked = true; PP.save(); soundMode();
+    PP.audioFresh(); const a = PP.audioUnlock(); PP.sfx.fanfare(); $('sound-say').textContent = '…';
+    await PP.voiceReady('quiz', 15000); const t = a ? a.currentTime : 0; PP.say('cz_go');
+    setTimeout(() => { const moves = a && a.currentTime > t; $('sound-say').textContent = `${PP.t('soundTest')[moves ? 1 : 2]} (${m.toUpperCase()} · ${a ? a.state : '-'} · ${a ? a.sampleRate : '-'} · ${PP.voiceFile('cz_go') ? 'ok' : '-'})`; }, 900);
   };
   $('opt-sound').onchange = (e) => { PP.data.opts.sound = e.target.checked; PP.save(); };
   $('opt-voice').onchange = (e) => { PP.data.opts.voice = e.target.checked; PP.save(); if (!e.target.checked) PP.hush(); };
@@ -259,6 +270,8 @@
   function play(id) {
     back = null;
     PP.players.choose(id);
+    const s = PP.players.current().stars; // the Coin Trail became part of the Rescue Show: its stages count there
+    for (const [l, n] of Object.entries(s.quiz || {})) if (!(s['rescue-show'] || {})[l]) PP.players.win('rescue-show', +l, n);
     PP.setLang(PP.players.current().lang);
     renderFlags();
     playersEl.hidden = true;
@@ -320,7 +333,9 @@
     }
   });
 
-  document.addEventListener('pointerdown', () => PP.audioUnlock(), { once: true });
+  // On every tap: a call or another app can stop the sound, and only a finished tap may start it again
+  document.addEventListener('pointerdown', () => PP.audioUnlock(), true);
+  document.addEventListener('click', () => PP.audioUnlock(true), true);
 
   PP.setLang(PP.lang());
   renderFlags();

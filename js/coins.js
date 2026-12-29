@@ -1,5 +1,5 @@
 // Coins: one coin is one minute of play. Every child gets new coins each day (they don't add up), and can win
-// more on the coin trail (games/quiz.js), up to a limit. The questions, the lessons and the workshop are free,
+// more with the questions of the Rescue Show, up to a limit. The questions, the lessons and the workshop are free,
 // and grown-ups' profiles never pay. The amounts are set on the grown-ups' page and kept on this device.
 PP.coins = (() => {
   const KEY = 'leo-coins-v1', BASE = { on: true, day: 30, earn: 30, keep: false }, MIN = 60, OVER = 300, IDLE = 60000;
@@ -9,7 +9,7 @@ PP.coins = (() => {
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {} };
   const cfg = () => ({ ...BASE, ...(PP.data.coins || {}) });
   const set = (o) => { PP.data.coins = { ...cfg(), ...o }; PP.save(); };
-  const free = (g) => g === PP.tutor || g.id === 'quiz';
+  const free = (g) => g === PP.tutor || g === PP.trip || g.id === 'rescue-show';
   // Does this player use coins at all?
   const on = (id = PP.players.currentId()) => { const p = id && PP.players.get(id); return !!p && p.kind !== 'adult' && cfg().on; };
   function wallet(id = PP.players.currentId()) { // { day, base: today's coins, extra: won or given, won: won today, secs: played of the coin in use, used: seconds played today }
@@ -52,7 +52,7 @@ PP.coins = (() => {
   addEventListener('pagehide', keep);
   document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else if (PP.players.currentId()) draw(); }); // it may be a new day
 
-  $('nc-win').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.openMap(PP.games.find((g) => g.id === 'quiz')); };
+  $('nc-win').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.openMap(PP.games.find((g) => g.id === 'rescue-show')); };
   $('nc-home').onclick = () => { PP.sfx.tap(); PP.hush(); $('no-coins').hidden = true; PPApp.goHome(); };
 
   // For the grown-ups' page

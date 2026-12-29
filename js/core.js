@@ -32,14 +32,32 @@ window.PP = (() => {
   }
 
   // ---------- sound (synthesised, no files) ----------
-  let ac = null;
-  function ctx() {
+  // The sound output can go silent without an error: after a call, another app, or a change of speaker, it may
+  // stand still or keep playing to a place nobody hears. So a new one is made after every return to the game and
+  // whenever its clock stops. In mode B (settings, sound test) it plays as media, through an <audio> element.
+  let ac = null, old = false, media = null, watch = 0;
+  function drop() { const a = ac; ac = null; old = false; if (media) { media.el.pause(); media.el.srcObject = null; media = null; } if (a) a.close().catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) old = true; });
+  try { navigator.mediaDevices.addEventListener('devicechange', () => { old = true; }); } catch (e) {}
+  function check() { // is the clock of the sound moving?
+    if (watch || !ac) return;
+    const a = ac, t = a.currentTime; watch = setTimeout(() => { watch = 0; if (a === ac && !document.hidden && a.currentTime === t) old = true; }, 700); // the next tap makes a new one
+  }
+  function out() {
+    const a = ctx(); if (!a || !data.opts.media) return a && a.destination;
+    if (!media) { const node = a.createMediaStreamDestination(), el = new Audio(); el.srcObject = node.stream; media = { node, el }; }
+    if (media.el.paused) media.el.play().catch(() => {});
+    return media.node;
+  }
+  function ctx(tap) {
+    if (tap && old) drop();
     if (!ac) {
       try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
       // iPhone: keep talking even when the ringer switch is on silent
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     }
     if (ac.state !== 'running') ac.resume().catch(() => {});
+    if (tap) check();
     return ac;
   }
   function tone(freq, dur, type = 'sine', vol = 0.18, when = 0, slide = 0) {
@@ -53,7 +71,7 @@ window.PP = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(a.destination);
+    o.connect(g).connect(out());
     o.start(t); o.stop(t + dur + 0.05);
   }
   const sfx = {
@@ -182,6 +200,6 @@ window.PP = (() => {
     games, data, save, bestStars, setStars, totalStars, levelReached,
     sfx, confetti, toast, fitCanvas,
     rand, randi, pick, shuffle, clamp, roundRect, drawEmoji, STICKERS,
-    audioUnlock: ctx,
+    audioUnlock: ctx, audioOut: out, audioFresh: drop,
   };
 })();

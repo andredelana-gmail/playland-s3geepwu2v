@@ -9,7 +9,7 @@
   let playing = [], endAt = 0, turn = 0;
 
   async function load(file) {
-    const res = await fetch(`audio/${file}.mp3`);
+    const res = await fetch(`audio/${file}.mp3`, { priority: 'high' });
     if (!res.ok) throw new Error('audio ' + res.status);
     const bytes = await res.arrayBuffer();
     // 24 kHz keeps the decoded speech small in memory
@@ -38,7 +38,9 @@
   }
   PP.phrase = (k) => text(lang, k);
   PP.known = (k) => !!k && !!text(lang, k);
-  PP.voiceReady = (part) => (PP.data.opts.voice ? Promise.race([Promise.all([].concat(part).map((p) => bank(lang, p))), new Promise((ok) => setTimeout(ok, 4000))]) : Promise.resolve());
+  PP.voiceFile = (k) => { const c = clip(lang, k); return c && c.file; };
+  // Waits for the files, by part ('talk') or in full ('de/words'), but not for ever
+  PP.voiceReady = (part, most = 4000) => (PP.data.opts.voice ? Promise.race([Promise.all([].concat(part).filter(Boolean).map((p) => bank(...(p.includes('/') ? p.split('/') : [lang, p])))), new Promise((ok) => setTimeout(ok, most))]) : Promise.resolve());
   function deviceVoice(l, keys) {
     if (!('speechSynthesis' in window)) return;
     try {
@@ -69,7 +71,7 @@
       const c = clip(l, k);
       if (!c) continue;
       const s = ac.createBufferSource();
-      s.buffer = got[parts.indexOf(c.file)]; s.connect(ac.destination);
+      s.buffer = got[parts.indexOf(c.file)]; s.connect(PP.audioOut());
       s.start(t, c.at, c.dur);
       s.onended = () => { playing = playing.filter((x) => x !== s); };
       playing.push(s);

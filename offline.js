@@ -32,11 +32,11 @@
       const miss = Object.entries(list.files).filter(([, [h]]) => !have.has(h));
       if (mine && mine.version === list.version && !miss.length) { last = Date.now(); return; }
       const total = miss.reduce((s, [, [, n]]) => s + n, 0) || 1, first = !mine; let done = 0;
-      const seen = new Set(), todo = miss.filter(([, [h]]) => !seen.has(h) && seen.add(h));
+      const seen = new Set(), lang = PP.lang(), rank = ([p]) => (p.startsWith('audio/') ? (p.startsWith(`audio/${lang}-`) ? 1 : 2) : 0), todo = miss.sort((a, b) => rank(a) - rank(b)).filter(([, [h]]) => !seen.has(h) && seen.add(h));
       if (first && total > 1e6) show('get', ' 0%');
       const work = async () => {
         for (let f; (f = todo.shift());) {
-          const [path, [h, n]] = f, r = await fetch(`${path === 'index.html' ? './' : path}?h=${h.slice(0, 12)}`, { cache: 'no-store' });
+          const [path, [h, n]] = f, r = await fetch(`${path === 'index.html' ? './' : path}?h=${h.slice(0, 12)}`, { cache: 'no-store', priority: 'low' });
           if (!r.ok) throw new Error('download ' + r.status);
           const data = await r.arrayBuffer();
           if (hex(await crypto.subtle.digest('SHA-256', data)) !== h) throw new Error('changed meanwhile'); // a newer version is going up: later
@@ -44,7 +44,7 @@
           done += n; if (first) show('get', ` ${Math.floor(done / total * 100)}%`);
         }
       };
-      await Promise.all([work(), work(), work(), work()]);
+      await Promise.all([work(), work(), work()]);
       await state.put('/next', new Response(JSON.stringify(list)));
       last = Date.now(); show(first ? 'ready' : 'next', first ? ' ✓' : '', 7000);
     } catch (e) {

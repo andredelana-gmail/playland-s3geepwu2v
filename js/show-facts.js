@@ -115,5 +115,4 @@ PP.SHOW_SAY = {
 PP.LANGS.forEach((l, i) => {
   Object.assign(PP.SAY[l], PP.SHOW_SAY[l]);
   PP.FACTS.forEach((f) => { PP.SAY[l]['shq_' + f.id] = f.q[i]; PP.SAY[l]['shw_' + f.id] = f.why[i]; });
-  for (const k of Object.keys(PP.SAY[l])) if (/^sh[qw]?_/.test(k)) PP.PART[k] = 'show';
 });

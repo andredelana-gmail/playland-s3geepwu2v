@@ -5,7 +5,7 @@
   // name: [sky colour until the picture has arrived, ground colour]
   const TONE = { meadow: ['#8fd8fb', '#7fdc74'], beach: ['#8fdcf7', '#f7dba0'], snow: ['#b5d3f5', '#f1f7ff'], desert: ['#ffbd80', '#f3bf7c'], candy: ['#ffbcd9', '#ffcfe3'], night: ['#2e2566', '#4d419e'], toys: ['#8f7df0', '#9181f0'], study: ['#ffc06b', '#ffc87f'], town: ['#8bd4f7', '#83d983'], garden: ['#8bdce0', '#8edb74'], space: ['#241f58', '#5c4ca8'], rail: ['#93a2f5', '#83d3a3'], lava: ['#6b2536', '#7d4450'], sea: ['#5fbdf2', '#2f9fe6'], jungle: ['#5cc0a4', '#62c261'], cave: ['#35205a', '#5b4478'] };
   const TOUR = ['meadow', 'toys', 'study', 'town', 'garden', 'rail', 'beach', 'candy', 'snow', 'desert', 'night', 'space'];
-  const HOME = { 'crowd-run': 0, 'buddy-blocks': 1, 'letter-pals': 2, 'car-jam': 3, grow: 4, 'color-train': 5, 'rescue-show': 6, quiz: 7 };
+  const HOME = { 'crowd-run': 0, 'buddy-blocks': 1, 'letter-pals': 2, 'car-jam': 3, grow: 4, 'color-train': 5, 'rescue-show': 6 };
   PP.worldOf = (id, level) => TOUR[((HOME[id] || 0) + Math.floor(level / PP.GROUP)) % TOUR.length];
   PP.isDark = (name) => ['night', 'space', 'lava', 'cave'].includes(name);
   const pics = new Map();

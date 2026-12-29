@@ -3,11 +3,11 @@
 (() => {
   const UI = {
     pt: { stages: '{a} de {b}', workshop: 'Oficina', world: 'Mundo {n}', mapHint: 'Toque para jogar', partsWon: 'Você ganhou', build: 'Construir', trip: 'Expedição', tripAgain: 'Ir de novo', parts: 'Peças', workText: 'Junte peças nas fases. Cada invenção abre uma expedição!', friends: 'Amigos resgatados', joined: 'entrou para a turma!', ready: 'Dá para construir!', helpOne: 'Tirar uma errada', helpSave: 'Boia salva-vidas', hearOptions: 'Ouvir de novo',
-      games: { 'rescue-show': ['Show do Resgate', 'Ciências'], _trip: ['Expedição', 'Desafio especial'] }, topics: { sh: 'Ciências (Show do Resgate)' } },
+      games: { 'rescue-show': ['Show do Resgate', 'Perguntas que dão moedas'], _trip: ['Expedição', 'Desafio especial'] }, topics: { sh: 'Ciências (Show do Resgate)' } },
     en: { stages: '{a} of {b}', workshop: 'Workshop', world: 'World {n}', mapHint: 'Tap to play', partsWon: 'You won', build: 'Build', trip: 'Expedition', tripAgain: 'Go again', parts: 'Parts', workText: 'Win parts in the stages. Every invention opens an expedition!', friends: 'Rescued friends', joined: 'joined the team!', ready: 'Ready to build!', helpOne: 'Remove a wrong one', helpSave: 'Lifebuoy', hearOptions: 'Hear it again',
-      games: { 'rescue-show': ['Rescue Show', 'Science'], _trip: ['Expedition', 'Special challenge'] }, topics: { sh: 'Science (Rescue Show)' } },
+      games: { 'rescue-show': ['Rescue Show', 'Questions that win coins'], _trip: ['Expedition', 'Special challenge'] }, topics: { sh: 'Science (Rescue Show)' } },
     de: { stages: '{a} von {b}', workshop: 'Werkstatt', world: 'Welt {n}', mapHint: 'Zum Spielen tippen', partsWon: 'Du bekommst', build: 'Bauen', trip: 'Expedition', tripAgain: 'Nochmal los', parts: 'Teile', workText: 'Sammle Teile in den Leveln. Jede Erfindung öffnet eine Expedition!', friends: 'Gerettete Freunde', joined: 'ist jetzt im Team!', ready: 'Du kannst bauen!', helpOne: 'Eine falsche weg', helpSave: 'Rettungsring', hearOptions: 'Nochmal hören',
-      games: { 'rescue-show': ['Rettungs-Show', 'Natur und Technik'], _trip: ['Expedition', 'Besondere Aufgabe'] }, topics: { sh: 'Naturwissen (Rettungs-Show)' } },
+      games: { 'rescue-show': ['Rettungs-Show', 'Fragen, die Münzen bringen'], _trip: ['Expedition', 'Besondere Aufgabe'] }, topics: { sh: 'Naturwissen (Rettungs-Show)' } },
   };
   for (const l of PP.LANGS) { const { games, topics, ...rest } = UI[l]; Object.assign(PP.UI[l], rest); Object.assign(PP.UI[l].games, games); PP.UI[l].playTopics = topics; }
 

@@ -475,13 +475,15 @@ h1 { margin: 0; font-size: clamp(25px, 5.5vw, 46px); font-weight: 700; color: #f
 .node.shut .worth { opacity: .75; }
 .node.m-hard:not(.shut) .face { background: radial-gradient(circle at 35% 25%, #ffb27a, #f0602c 75%); box-shadow: 0 6px 0 #b13a10, 0 12px 14px rgba(20, 30, 60, .35); text-shadow: none; }
 .node.m-super:not(.shut) .face { background: radial-gradient(circle at 35% 25%, #c9a0ff, #7a3fe0 75%); box-shadow: 0 6px 0 #4c1fa0, 0 12px 14px rgba(20, 30, 60, .35); text-shadow: none; }
-.quiz-ui .show-foot { background: linear-gradient(rgba(20, 40, 90, 0), rgba(20, 40, 90, .55) 30%); }
 .show-prompt.word { grid-auto-flow: column; justify-content: center; gap: 12px; } .q-flag { width: 58px; height: 40px; display: block; } .q-flag svg { width: 100%; height: 100%; display: block; border-radius: 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); }
 .q-hear { pointer-events: auto; display: flex; align-items: center; gap: 10px; border-radius: 999px; padding: 6px 18px; background: #2a78c8; color: #fff; font: 700 24px/1.2 Fredoka, sans-serif; box-shadow: 0 4px 0 #17488f; }
 .show-prompt.look { font-size: clamp(36px, 10vw, 62px); }
 .coin-step { display: flex; align-items: center; gap: 10px; margin: 10px 0; } .coin-step span { flex: 1; } .coin-step b { min-width: 40px; text-align: center; font-size: 22px; } .coin-step .arrow { width: 44px; height: 44px; border-radius: 50%; background: #e8eefb; color: #1d5fb4; font-size: 24px; font-weight: 700; } .coin-step .arrow:disabled { opacity: .4; }
 .map-top .coin-pill b { color: #1d2b4f; } .node .worth.left { left: auto; right: calc(100% + 8px); }
-.gcard[data-game="quiz"] .label b { font-size: clamp(16px, 4.3vw, 24px); }
-@media (min-width: 700px) { .gcard[data-game="quiz"] .label b { font-size: clamp(16px, 2.05vw, 25px); } }
-@media (min-width: 1000px) { .cards { grid-template-columns: repeat(5, 1fr); } .gcard .label b { font-size: clamp(19px, 2.1vw, 27px); } .gcard[data-game="quiz"] .label b { font-size: clamp(16px, 1.65vw, 21px); } }
 .toast { max-width: calc(100vw - 28px); white-space: normal; text-align: center; } .toggle input { flex: none; }
+.show-q { pointer-events: auto; cursor: pointer; }
+.show-price { flex: none; display: flex; flex-direction: column; } .show-price[hidden] { display: none; } .show-price i { font-style: normal; font-size: 26px; line-height: 1; } .show-price i + i { margin-top: -9px; } .show-price.gone { filter: grayscale(1); opacity: .3; } .show-price.won { animation: beat .5s; }
+.mission .got { white-space: nowrap; }
+.gcard .pays { position: absolute; left: 8px; top: 6px; font-style: normal; font-size: 38px; line-height: 1; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35)); }
+.sound-test { margin: 12px 0; } .sound-test > b { display: block; margin-bottom: 8px; font-size: 17px; } .sound-test p { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; }
+@media (max-width: 560px) { .gcard[data-game="rescue-show"] .label b { font-size: 17px; } }

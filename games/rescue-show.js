@@ -1,6 +1,7 @@
 // Rescue Show: a quiz on a stage. Somebody is in a silly kind of trouble; every right answer helps them out,
 // every wrong one makes it worse. Nobody ever loses: when it goes wrong for good, Leo pulls them out and it goes on.
-// Questions: js/show-facts.js. The same show runs the expeditions of the workshop (PP.trip), with mixed questions.
+// Right answers at the first try also earn coins (js/coins.js).
+// Questions: games/quiz.js. The same show runs the expeditions of the workshop (PP.trip), with mixed questions.
 (() => {
   const HEROES = ['🐹', '🐰', '🐼', '🐨', '🦊', '🐸', '🐷', '🐵', '🐥', '🐯', '🐱', '🐶'];
   const SCENES = ['balloon', 'sea', 'dino', 'pot', 'space'];
@@ -11,7 +12,7 @@
   // ---------- questions (no drawing) ----------
   function levelSpec(level) {
     const w = PP.wave(level, 25);
-    return { d: w.d, group: w.stage, goal: PP.clamp(4 + Math.round(w.d * 2) + (w.stage > 1 ? 1 : 0), 4, 7), choices: PP.clamp(2 + (w.d > 0.15 || w.stage > 2 ? 1 : 0) + (w.stage > 3 && w.d > 0.3 ? 1 : 0), 2, 4), scene: SCENES[(level + Math.floor(level / PP.GROUP)) % SCENES.length], hero: HEROES[(level * 5 + Math.floor(level / PP.GROUP)) % HEROES.length] };
+    return { ...PP.quiz.levelSpec(level), d: w.d, group: w.stage, goal: PP.clamp(4 + Math.round(w.d * 2) + (w.stage > 1 ? 1 : 0), 4, 7), scene: SCENES[(level + Math.floor(level / PP.GROUP)) % SCENES.length], hero: HEROES[(level * 5 + Math.floor(level / PP.GROUP)) % HEROES.length] };
   }
   const some = (list, n) => PP.shuffle([...new Set(list)]).slice(0, n);
   const opts = (right, wrong, n) => PP.shuffle([{ v: right, ok: true }, ...some(wrong.filter((x) => x !== right), n - 1).map((v) => ({ v }))]);
@@ -30,21 +31,18 @@
     },
     more: (n, max) => { const p = PP.pick(['🍓', '🐞', '⭐', '🐟']), m = Math.min(9, PP.randi(4, max)), low = some([1, 2, 3, 4, 5, 6, 7, 8].filter((v) => v < m), n - 1); return { key: 'shq_more', options: PP.shuffle([m, ...low].map((v) => ({ v: p.repeat(v), ok: v === m, many: true }))) }; },
   };
-  // Questions one after the other: the new ones of this world, older ones in between, now and then a picture riddle
-  function asker(spec, trip, tripNo) {
-    const fresh = FACTS.slice(spec.group * 3, spec.group * 3 + 3), old = FACTS.slice(0, spec.group * 3), last = {}, again = [];
+  // The mixed questions of an expedition
+  function tripAsker(spec, tripNo) {
+    const last = {}, again = [];
     let i = -1, bag = [];
     const from = (list, tag) => { let l = list.filter((f) => !bag.includes(tag + f.id)); if (!l.length) { bag = bag.filter((b) => b[0] !== tag); l = list; } const f = PP.pick(l); bag.push(tag + f.id); return f; };
     const fact = (f) => { const q = make.fact(spec.choices, f, last[f.id]); last[f.id] = q.options.find((o) => o.ok).v; return q; };
     return {
-      back: (id) => { const f = FACTS.find((x) => x.id === id); if (f) again.push([i + 2, f]); }, // a wrong one comes back a little later
-      next() {
-        i++;
-        const due = again.findIndex(([at]) => at <= i); if (due >= 0) return fact(again.splice(due, 1)[0][1]);
-        const n = spec.choices, max = trip ? Math.min(20, 6 + tripNo * 2) : 8;
-        if (trip) { const k = ['fact', 'sum', 'letter', 'next', 'shadow', 'fact', 'less', 'more', 'zoom'][(i + tripNo) % 9]; return k === 'fact' ? fact(from(FACTS.slice(0, 12 + tripNo * 4), 'o')) : make[k](n, max); }
-        if (i === 2 && spec.d > 0.15) return make[spec.group % 2 ? 'zoom' : 'shadow'](n);
-        return i % 2 && old.length ? fact(from(old, 'o')) : fact(from(fresh.length ? fresh : FACTS, 'n'));
+      back: (q) => { const f = FACTS.find((x) => x.id === q.id); if (f) again.push(f); }, // a wrong one comes back
+      next(retry) {
+        if (retry && again.length) return fact(again.shift());
+        i++; const n = spec.choices, max = Math.min(20, 6 + tripNo * 2);
+        { const k = ['fact', 'sum', 'letter', 'next', 'shadow', 'fact', 'less', 'more', 'zoom'][(i + tripNo) % 9]; return k === 'fact' ? fact(from(FACTS.slice(0, 12 + tripNo * 4), 'o')) : make[k](n, max); }
       },
     };
   }
@@ -151,49 +149,67 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   function start(stage, api) {
     const view = PP.fitCanvas(stage), { g } = view, trip = api.trip || null, tripNo = api.tripNo || 0;
-    const spec = trip ? { ...levelSpec(40), d: 0.5, goal: 7 + (tripNo > 5 ? 1 : 0), choices: tripNo < 2 ? 3 : 4, scene: trip.scene, hero: trip.friend } : levelSpec(api.level), ask = asker(spec, !!trip, tripNo);
-    const S = { t: 0, hero: spec.hero, goal: spec.goal, safe: 0, p: 0, bad: 0, danger: 0, wrong: 0, shock: 0, cheer: 0, fall: 0, combo: 0, rescues: 0, phase: 'open', q: null, asked: 0 }, fx = PP.fx(), world = WORLD[spec.scene], built = PP.rewards ? PP.rewards.built() : 0;
+    const spec = trip ? { ...levelSpec(40), d: 0.5, goal: 7 + (tripNo > 5 ? 1 : 0), choices: tripNo < 2 ? 3 : 4, scene: trip.scene, hero: trip.friend, mark: 'easy', worth: 1 } : levelSpec(api.level), ask = trip ? tripAsker(spec, tripNo) : PP.quiz.asker(spec, api.level);
+    const pays = PP.coins.on(), worth = trip || !PP.bestStars('rescue-show', api.level) ? spec.worth : 1; // a stage played again pays one coin an answer
+    const S = { t: 0, hero: spec.hero, goal: spec.goal, safe: 0, p: 0, bad: 0, danger: 0, wrong: 0, shock: 0, cheer: 0, fall: 0, combo: 0, rescues: 0, phase: 'open', q: null, asked: 0, miss: false, got: 0 }, fx = PP.fx(), world = WORLD[spec.scene], built = PP.rewards ? PP.rewards.built() : 0;
     let raf = 0, last = performance.now(), stopped = false, glass = 1 + Math.floor(built / 3), buoy = 1 + Math.floor((built + 1) / 3), shield = false;
     const timers = new Set(), later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
 
-    const ui = el('div', 'show-ui'), top = el('div', 'show-q'), face = el('i', 'show-leo'), body = el('div', 'show-body'), words = el('p', 'show-text'), prompt = el('div', 'show-prompt'), foot = el('div', 'show-foot'), grid = el('div', 'show-a'), help = el('div', 'show-help');
+    const ui = el('div', 'show-ui'), top = el('div', 'show-q'), face = el('i', 'show-leo'), body = el('div', 'show-body'), words = el('p', 'show-text'), prompt = el('div', 'show-prompt'), price = el('div', 'show-price'), foot = el('div', 'show-foot'), grid = el('div', 'show-a'), help = el('div', 'show-help');
     words.setAttribute('aria-live', 'polite');
     const tool = (icon, label, fn) => { const b = el('button', 'show-tool'); b.type = 'button'; b.innerHTML = PP.icon(icon) + '<b></b>'; b.setAttribute('aria-label', PP.t(label)); b.onclick = fn; help.append(b); return b; };
     const bGlass = tool('magnifying-glass', 'helpOne', useGlass), bBuoy = tool('lifebuoy', 'helpSave', useBuoy);
-    body.append(words, prompt); top.append(face, body); foot.append(grid, help); ui.append(top, foot); stage.append(ui); ui.classList.add('off');
+    body.append(words, prompt); top.append(face, body, price); top.onclick = () => repeat(); foot.append(grid, help); ui.append(top, foot); stage.append(ui); ui.classList.add('off');
     function tools() { bGlass.lastChild.textContent = glass; bBuoy.lastChild.textContent = buoy; bGlass.disabled = !glass || S.phase !== 'ask' || grid.querySelectorAll('button:not([disabled])').length < 3; bBuoy.disabled = !buoy || shield || S.phase !== 'ask'; bBuoy.classList.toggle('on', shield); }
-    const hud = () => api.mission({ emoji: S.hero, count: `${S.safe}/${S.goal}` });
+    const hud = () => api.mission({ emoji: S.hero, count: `${S.safe}/${S.goal}`, coins: pays ? S.got : null });
+    const speak = (q) => [q.key, q.tail];
+    // The next question is made ahead, so its voice is there when it is asked
+    let ahead = null; const files = (q) => [...new Set([...speak(q), q.why, 'qz_go'].filter(Boolean).map(PP.voiceFile))];
+    const prepare = () => { if (!ahead) ahead = ask.next(false); return PP.voiceReady(files(ahead), 12000); };
+    prepare(); // while the curtain opens
     hud();
 
-    function next() {
-      const q = (S.q = ask.next()); S.phase = 'ask'; S.asked++; S.said = performance.now();
-      ui.classList.remove('off'); top.className = 'show-q'; words.textContent = PP.phrase(q.key);
-      prompt.className = 'show-prompt ' + (q.kind || ''); prompt.replaceChildren(); prompt.hidden = !q.prompt;
-      if (q.prompt) { const s = el('span', '', q.prompt); prompt.append(s); }
-      grid.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'show-card' + (/^\d+$/.test(o.v) ? ' num' : '') + (o.many ? ' many' : '')); b.type = 'button'; b.append(el('span', '', o.v)); b.style.setProperty('--i', i); b.dataset.ok = o.ok ? '1' : ''; b.onclick = () => answer(o, b); return b; }));
-      grid.style.setProperty('--n', q.options.length); tools();
-      const first = trip ? 'sh_trip' : 'sh_go';
-      if (S.asked === 1 && PP.data.opts.voice && PP.firstTime(first)) PP.say([first, q.key]); else PP.say(q.key);
+    async function next() {
+      S.phase = 'load'; const again = S.miss && ask.next(true), turn = (S.turn = (S.turn || 0) + 1);
+      let q = again; if (!q) { if (!ahead) prepare(); q = ahead; ahead = null; }
+      await PP.voiceReady(files(q), 12000); if (stopped || turn !== S.turn) return; // nobody has to answer a question that was not heard
+      S.q = q; S.asked++; const say = [];
+      if (S.asked === 1 && PP.data.opts.voice) { if (PP.firstTime(trip ? 'sh_trip' : 'sh_go')) say.push(trip ? 'sh_trip' : 'sh_go'); if (pays && PP.firstTime('qz_go')) say.push('qz_go'); if (spec.mark !== 'easy' && worth > 1 && pays && PP.firstTime('qz_' + spec.mark)) say.push('qz_' + spec.mark); }
+      ui.classList.remove('off'); top.className = 'show-q'; price.hidden = !pays; price.className = 'show-price' + (S.miss ? ' gone' : ''); price.replaceChildren(...Array.from({ length: worth }, () => el('i', '', '🪙')));
+      setTimeout(() => { if (!stopped) prepare(); }, 900);
+      if (!q.look) { put(q, say); return; }
+      S.phase = 'look'; grid.replaceChildren(); words.textContent = PP.phrase('qz_look'); prompt.hidden = false; prompt.className = 'show-prompt row look'; prompt.replaceChildren(el('span', '', q.look.join(' '))); PP.say([...say, 'qz_look']);
+      later(() => { prompt.hidden = true; later(() => put(q, []), 500); }, Math.max(3200, PP.sayTime([...say, 'qz_look']) * 1000 + 1300) + q.look.length * 300);
     }
+    function put(q, say) {
+      S.phase = 'ask'; S.since = performance.now(); words.textContent = PP.phrase(q.key);
+      prompt.className = 'show-prompt ' + (q.kind || (q.flag ? 'word' : '')); prompt.replaceChildren(); prompt.hidden = !q.prompt && !q.flag;
+      if (q.flag) { const f = el('i', 'q-flag'), b = el('span', 'q-hear'); f.innerHTML = PP.FLAG[q.flag]; b.innerHTML = PP.icon('speaker-high'); b.append(el('span', '', q.word)); b.lang = q.flag; b.onclick = (e) => { e.stopPropagation(); PP.say(q.tail); }; prompt.append(f, b); } else if (q.prompt) prompt.append(el('span', '', q.prompt));
+      grid.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'show-card' + (/^\d+$/.test(o.v) ? ' num' : '') + (o.many ? ' many' : '')); b.type = 'button'; b.append(el('span', '', o.v)); b.style.setProperty('--i', i); b.dataset.ok = o.ok ? '1' : ''; b.onclick = () => answer(o, b); return b; }));
+      grid.style.setProperty('--n', q.options.length); tools(); PP.say([...say, ...speak(q)]);
+    }
+    function repeat() { if (S.q && S.phase === 'ask') PP.say(speak(S.q)); }
     const mid = () => { const B = box(); return [B.x + B.w / 2, B.y + B.h * 0.5]; };
     function answer(o, b) {
-      if (S.phase !== 'ask') return;
+      if (S.phase !== 'ask' || performance.now() - S.since < 500) return;
       const q = S.q, right = q.options.find((x) => x.ok); PP.hush();
       const said = (v) => String(v);
-      PP.log.answer('sh', !!o.ok, { q: PP.phrase(q.key) + (q.prompt && q.kind !== 'shadow' && q.kind !== 'zoom' ? ` ${q.prompt}` : ''), a: said(o.v), r: said(right.v) });
+      PP.log.answer(q.sub ? 'qz_' + q.sub : 'sh', !!o.ok, { q: PP.phrase(q.key) + (q.word ? ' ' + q.word : q.prompt && q.kind !== 'shadow' && q.kind !== 'zoom' ? ` ${q.prompt}` : ''), a: said(o.v), r: said(right.v) });
       grid.querySelectorAll('button').forEach((x) => { x.disabled = true; if (x.dataset.ok) x.classList.add('right'); });
       if (o.ok) {
         S.phase = 'right'; S.combo++; S.safe = Math.min(S.goal, S.safe + 1); S.cheer = 1.1; if (S.bad && S.combo >= 2) { S.bad--; }
         PP.sfx.good(); const [x, y] = mid(); fx.star(x, y, 12); if (S.combo === 3) { S.combo = 0; glass++; fx.say(x, y, '+1 🔍', '#ff8a1e', 40); PP.sfx.coin(); }
-        hud(); tools(); top.classList.add('yes');
-        later(() => (S.safe >= S.goal ? saved() : next()), 1500); return;
+        const n = S.miss ? 0 : PP.coins.earn(worth); S.got += n; S.miss = false; if (n) { fx.say(x, y + 54, '+' + n, '#ff9d00', 46); for (let i = 0; i < n; i++) later(() => PP.sfx.coin(i * 2), 300 + i * 140); price.classList.add('won'); }
+        hud(); tools(); top.classList.add('yes'); const go = () => (S.safe >= S.goal ? saved() : next());
+        if (n && !PP.coins.room() && PP.firstTime('full-' + PP.log.dayOf(new Date()))) { PP.say('qz_full'); PP.toast('🪙 ' + PP.phrase('qz_full'), 5000); later(go, PP.sayTime('qz_full') * 1000 + 500); return; }
+        later(go, 1500); return;
       }
-      b.classList.add('wrong'); S.combo = 0; S.wrong++; if (q.id) ask.back(q.id);
+      b.classList.add('wrong'); S.combo = 0; S.wrong++; S.miss = true; price.classList.add('gone'); ask.back(q);
       const [x, y] = mid(); let wait = 2400;
       if (shield) { shield = false; S.phase = 'wrong'; fx.pop(x, y, '#ff8a3d', 16, 1.6); PP.sfx.clang(1); } // the lifebuoy takes the hit
       else { S.phase = 'wrong'; S.bad++; S.shock = 1.2; PP.sfx.down(); fx.dust(x, y, 10); }
       top.classList.add('no');
-      if (q.why) { words.textContent = PP.phrase(q.why); PP.say(q.why); wait = Math.max(wait, PP.sayTime(q.why) * 1000 + 900); }
+      if (q.why) { words.textContent = PP.phrase(q.why); prompt.hidden = true; PP.say(q.why); wait = Math.max(wait, PP.sayTime(q.why) * 1000 + 900); }
       tools();
       later(() => (S.bad >= 3 ? oops() : next()), wait);
       if (S.bad === 1 && PP.data.opts.voice && (glass || buoy)) S.tell = true;
@@ -224,18 +240,22 @@
       fx.draw(g, dt); crowd(g, w, B.y + B.h + 30, PP.clamp(w * 0.034, 15, 24), S);
       curtain(g, w, h, PP.calm() ? 1 : PP.ease.inOut(PP.clamp((S.t - 0.5) / 1, 0, 1)));
       if (S.phase === 'open' && S.t < 1) { const k = PP.ease.back(PP.clamp(S.t / 0.4, 0.01, 1)) * PP.clamp((1 - S.t) * 5, 0, 1); PP.art(g, 'leo:wave', w / 2 - 110 * k, h * 0.42 - 110 * k, 220 * k, 220 * k); }
-      if (S.phase === 'open' && S.t > 1.7) next();
-      if (S.tell && S.phase === 'ask') { S.tell = false; if (PP.firstTime('sh_life')) { PP.say(['sh_life', S.q.key]); help.classList.add('look'); later(() => help.classList.remove('look'), 5000); } }
+      if (S.phase === 'open' && spec.mark !== 'easy' && S.t > 1) { // a hard one: say so in big
+        const m = spec.mark === 'super', q = PP.ease.back(PP.clamp((S.t - 1) / 0.4, 0.01, 1)); PP.drawEmoji(g, m ? '⚡' : '🔥', w / 2, h * 0.3, 120 * q); g.font = `700 ${44 * q}px Fredoka, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = m ? '#6b2fc4' : '#d6431c'; const s = PP.t(m ? 'superhard' : 'hard'); g.strokeText(s, w / 2, h * 0.3 + 104); g.fillStyle = '#fff'; g.fillText(s, w / 2, h * 0.3 + 104);
+      }
+      if (S.phase === 'open' && S.t > (spec.mark === 'easy' ? 1.7 : 2.7)) next();
+      if (S.phase === 'load') { S.wait = (S.wait || 0) + dt; if (S.wait > 0.7) for (let i = 0; i < 3; i++) { g.fillStyle = '#fff'; g.globalAlpha = 0.4 + 0.6 * Math.max(0, Math.sin(S.t * 6 - i)); g.beginPath(); g.arc(w / 2 + (i - 1) * 34, 120, 10, 0, 7); g.fill(); g.globalAlpha = 1; } } else S.wait = 0; // the voice is still on its way
+      if (S.tell && S.phase === 'ask') { S.tell = false; if (PP.firstTime('sh_life')) { PP.say(['sh_life', ...speak(S.q)]); help.classList.add('look'); later(() => help.classList.remove('look'), 5000); } }
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
     return {
       stop() { stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); PP.hush(); ui.remove(); view.destroy(); },
-      repeat() { if (S.q && S.phase === 'ask') PP.say(S.q.key); else PP.say('sh_go'); },
+      repeat,
       _state: () => ({ S, spec, grid }), // for tests
     };
   }
 
   PP.show = { start, make };
-  PP.games.push({ id: 'rescue-show', card: () => null, colors: ['#ff5d7d', '#c72650'], start, stages: 200, _test: { levelSpec, asker, make, SCENES } });
+  PP.games.push({ id: 'rescue-show', card: () => null, colors: ['#ff5d7d', '#c72650'], start, stages: 200, mark: PP.quiz.mark, worth: (level) => { const s = levelSpec(level); return s.goal * s.worth; }, _test: { levelSpec, asker: PP.quiz.asker, tripAsker, make, SCENES } });
 })();
