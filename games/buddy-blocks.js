@@ -53,7 +53,7 @@
   };
   function levelSpec(level) {
     const w = PP.wave(level, STAGES.length), S = STAGES[w.stage];
-    return { ...S, d: w.d, buddies: S.buddies[0] + Math.round((S.buddies[1] - S.buddies[0]) * w.d), help: S.help - 0.3 * w.d, cut: S.cut && S.cut[level % S.cut.length], ice: S.ice ? S.ice[0] + Math.round((S.ice[1] - S.ice[0]) * w.d) : 0 };
+    return { ...S, d: w.d, buddies: Math.min(S.size, S.buddies[0] + Math.round((S.buddies[1] - S.buddies[0]) * w.d) + (w.boss ? 1 : 0)), help: S.help - 0.3 * w.d, cut: S.cut && S.cut[level % S.cut.length], ice: S.ice ? S.ice[0] + Math.round((S.ice[1] - S.ice[0]) * w.d) : 0 };
   }
 
   // ---------- board rules (no drawing) ----------

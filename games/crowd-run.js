@@ -70,9 +70,9 @@
   }
 
   // Which sums this level asks: ones that went wrong first, then new ones, then a bit of everything known
-  function buildLevel(math) {
-    const step = stepOf(math), S = STEPS[step], d = PP.wave(math.n % PP.GROUP, 1).d;
-    const count = step < 2 ? 4 : d > 0.6 ? 6 : 5;
+  function buildLevel(math, boss = false) { // boss: the big challenge at the end of a world, longer and with closer numbers
+    const step = stepOf(math), S = STEPS[step], d = PP.wave(boss ? PP.GROUP - 1 : Math.min(math.n % PP.GROUP, PP.GROUP - 2), 1).d;
+    const count = (step < 2 ? 4 : d > 0.6 ? 6 : 5) + (boss ? 1 : 0);
     const known = (f) => math.facts[keyOf(f)];
     const old = STEPS.slice(0, step).flatMap((x) => x.facts), again = [...S.facts, ...old].filter((f) => known(f) < 0), fresh = S.facts.filter((f) => known(f) === undefined);
     const easy = [...S.facts].sort((x, y) => Math.max(x.a, result(x)) - Math.max(y.a, result(y)));
@@ -268,7 +268,7 @@
   const RUN = 24, THINK = 60, BANK = 15, RIVER = 11; // road before the first gate, road after each river (time to do the sum), gate to river, width of the river
   function start(stage, api) {
     const view = PP.fitCanvas(stage), { g } = view;
-    const lv = buildLevel(PP.players.current().math), world = PP.worldOf('crowd-run', api.level), place = { ...PLACES[world], world }, fx = PP.fx(); let tick = 0;
+    const lv = buildLevel(PP.players.current().math, PP.isBoss(api.level)), world = PP.worldOf('crowd-run', api.level), place = { ...PLACES[world], world }, fx = PP.fx(); let tick = 0;
     // the whole road: for each round some fruit and puddles, a gate and a river
     let z = 6;
     const rounds = lv.rounds.map((r, i) => {

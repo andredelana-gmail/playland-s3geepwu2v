@@ -44,7 +44,7 @@
   const THINGS = ['🍎', '⭐', '🐥', '⚽', '🍓', '🐞', '🌸', '🎈'];
   function levelSpec(level) {
     const w = PP.wave(level, STAGES.length), S = STAGES[w.stage];
-    return { ...S, step: w.step, d: w.d, groups: S.groups[0] + Math.round((S.groups[1] - S.groups[0]) * w.d), layers: w.d < 0.3 ? Math.max(1, S.layers - 1) : S.layers };
+    return { ...S, step: w.step, d: w.d, groups: S.groups[0] + Math.round((S.groups[1] - S.groups[0]) * w.d) + (w.boss ? 1 : 0), layers: w.d < 0.3 ? Math.max(1, S.layers - 1) : S.layers };
   }
 
   const TRAY = 7;

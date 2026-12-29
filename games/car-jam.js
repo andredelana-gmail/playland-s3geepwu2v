@@ -44,7 +44,7 @@
   };
   function levelSpec(level) {
     const w = PP.wave(level, STAGES.length), S = STAGES[w.stage];
-    return { ...S, d: w.d, cars: S.cars[0] + Math.round((S.cars[1] - S.cars[0]) * w.d) };
+    return { ...S, d: w.d, cars: S.cars[0] + Math.round((S.cars[1] - S.cars[0]) * w.d) + (w.boss ? 2 : 0) };
   }
 
   // ---------- rules (no drawing) ----------

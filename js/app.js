@@ -13,6 +13,7 @@
     b.querySelector('.bar i').style.width = `${Math.max(n ? 3 : 0, n / total * 100)}%`;
   }
   function renderHub() {
+    PP.rewards.settle(); const need = PP.rewards.missing();
     const box = $('cards');
     const paid = PP.coins.on(), head = (k) => { const h = document.createElement('h3'); h.className = 'hub-head ' + k; h.innerHTML = k === 'earns' ? '<b>+</b><i>🪙</i><i>🪙</i><i>🪙</i><span></span>' : '<b>−</b><i>🪙</i><span></span>'; h.lastChild.textContent = PP.t(k); return h; };
     const list = cards.map((g, i) => {
@@ -21,6 +22,7 @@
       b.style.setProperty('--c1', g.colors[0]); b.style.setProperty('--c3', g.colors[1]); b.style.setProperty('--n', i);
       b.innerHTML = `<img src="art/key/${g.id}.webp" alt=""><span class="label"><b></b><span></span><span class="bar"><i></i></span></span><span class="lvl">${PP.icon('star')}<b></b></span>`;
       if (paid) b.append(Object.assign(document.createElement('i'), { className: 'pays' + (earns(g) ? '' : ' cost'), textContent: earns(g) ? '+🪙' : '−🪙' }));
+      const kind = PP.rewards.partOf(g.id); if (kind >= 0) b.append(Object.assign(document.createElement('i'), { className: 'gpart' + (need.includes(kind) ? ' need' : ''), textContent: PP.rewards.PART[kind] })); // the part this game gives
       b.querySelector('.label b').textContent = title; b.querySelector('.label span').textContent = sub;
       b.addEventListener('click', () => { PP.sfx.tap(); if (g.stages) openMap(g); else startGame(g, 0); });
       return b;
@@ -70,12 +72,23 @@
   function startGame(g, level) {
     PP.audioUnlock();
     if (!PP.coins.enter(g)) return; // no coins left
-    const card = g.card && g.card(level);
+    const card = g.card && g.card(level), go = () => (g.stages && !g.side && !g.mark && PP.isBoss(level) ? challenge(g, level) : launch(g, level));
     PP.map.close();
-    if (!card || !PP.firstTime('card-' + card)) { launch(g, level); return; }
+    if (!card || !PP.firstTime('card-' + card)) { go(); return; }
     stopGame();
     $('win').hidden = true;
-    PP.showCard(card, () => launch(g, level));
+    PP.showCard(card, go);
+  }
+  // The big challenge says so on the whole screen before it starts. A tap goes on at once
+  function challenge(g, level) {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; }, over = el('button', 'boss-in'), row = el('span', 'boss-win'); over.type = 'button';
+    for (const [k, n] of PP.rewards.gives(g.id, level, 3)) row.append(el('i', '', PP.rewards.PART[k]), el('b', '', '×' + n));
+    over.append(el('span', 'rays'), el('span', 'boss-cup', '🏆'), el('b', 'boss-t', PP.t('challenge')), row); 
+    let gone = false, timer = 0; const tell = PP.data.opts.voice && PP.firstTime('ch_go');
+    const on = () => { if (gone) return; gone = true; launch(g, level); };
+    launch(g, level, () => { stage.append(over); return { stop() { gone = true; clearTimeout(timer); } }; }); PP.sfx.fanfare();
+    over.onclick = () => { PP.sfx.tap(); on(); };
+    if (tell) PP.voiceReady('map', 6000).then(() => { if (gone) return; PP.say('ch_go'); timer = setTimeout(on, PP.sayTime('ch_go') * 1000 + 500); }); else timer = setTimeout(on, 2300);
   }
   // The game to go back to when an expedition ends: { g, level, won }, no level when only its map was open
   let back = null;
@@ -83,7 +96,7 @@
     const { g, level, won } = back;
     startGame(g, level == null ? PP.levelReached(g.id) : !won ? level : g.next ? g.next(level) : level + 1);
   }
-  function launch(g, level) {
+  function launch(g, level, intro) { // intro: something shown on the stage first, instead of the game
     stopGame();
     if (!g.side) back = { g, level };
     $('win').hidden = true;
@@ -98,8 +111,8 @@
       mission: setMission,
       win: (stars, msg) => onWin(g, level, stars, msg),
     };
-    if (g !== PP.tutor || level) PP.log.start(g.id, level); // the map of lessons is only a menu
-    current = { g, level, inst: g.start(stage, api) };
+    if (!intro && (g !== PP.tutor || level)) PP.log.start(g.id, level); // the map of lessons is only a menu
+    current = { g, level, inst: intro ? intro() : g.start(stage, api) };
     PP.reveal(fresh ? gameEl : stage);
   }
 
@@ -162,7 +175,7 @@
     PP.log.won(stars);
     const stickersAfter = Math.floor(PP.totalStars() / 5);
     const cheer = PP.pick(CHEERS);
-    $('win-title').textContent = PP.SAY[PP.lang()][cheer];
+    $('win-title').textContent = g.stages && !g.side && PP.isBoss(level) ? PP.t('chWon') : PP.SAY[PP.lang()][cheer];
     $('win-text').textContent = PP.SAY[PP.lang()][msg] || '';
     PP.rewards.showWin(partsBefore);
     if (PP.coins.won()) { const c = document.createElement('div'); c.className = 'won'; c.innerHTML = `<i>🪙</i><b>+${PP.coins.won()}</b>`; $('win-parts').prepend(c); }

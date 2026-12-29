@@ -124,8 +124,10 @@
   // one), and each new group starts easier than the last one ended. d = 0 (easy) .. 1 (hard).
   const WAVE = [0, 0.2, 0.4, 0.1, 0.35, 0.65, 0.25, 0.85];
   PP.GROUP = WAVE.length;
+  PP.isBoss = (level) => level % PP.GROUP === PP.GROUP - 1;
   PP.wave = (level, stages) => {
     const s = Math.floor(level / WAVE.length);
-    return { stage: Math.min(s, stages - 1), step: level % WAVE.length, d: s < stages ? WAVE[level % WAVE.length] : Math.min(1, WAVE[level % WAVE.length] + 0.15) };
+    const boss = PP.isBoss(level); // the last stage of a world is the big challenge: harder than the wave alone
+    return { stage: Math.min(s, stages - 1), step: level % WAVE.length, boss, d: boss ? 1 : s < stages ? WAVE[level % WAVE.length] : Math.min(1, WAVE[level % WAVE.length] + 0.15) };
   };
 })();

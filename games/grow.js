@@ -53,7 +53,7 @@
   function levelSpec(level) {
     const w = PP.wave(level, STAGES.length), S = STAGES[w.stage], at = ([a, b]) => a + Math.round((b - a) * w.d);
     const goal = at(S.goal);
-    return { ...S, d: w.d, goal, times: at(S.times), drops: goal < 4 ? 2 : 3, items: CHAINS[S.chain].slice(S.from, S.from + goal + 1) };
+    return { ...S, d: w.d, goal, times: at(S.times) + (w.boss && goal < 5 ? 1 : 0), drops: goal < 4 ? 2 : 3, items: CHAINS[S.chain].slice(S.from, S.from + goal + 1) };
   }
 
   // ---------- drawing ----------

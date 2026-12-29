@@ -135,7 +135,7 @@
     // eight different pictures in every group, the small ones for the easy levels
     const eight = Array.from({ length: PP.GROUP }, (_, i) => PICS[(n * PP.GROUP + i) % PICS.length]).sort((a, b) => size(a) - size(b));
     const rank = Array.from({ length: PP.GROUP }, (_, i) => i).sort((a, b) => PP.wave(a, 1).d - PP.wave(b, 1).d).indexOf(level % PP.GROUP);
-    return { ...S, d: w.d, pic: eight[rank], stage: w.stage, full: w.d >= (w.stage ? 0.35 : 0.6),  spots: w.stage === 0 ? 5 : w.d < 0.3 ? 4 : w.d < 0.6 ? 3 : 2 };
+    return { ...S, d: w.d, pic: eight[rank], stage: w.stage, full: w.d >= (w.stage ? 0.35 : 0.6),  spots: w.stage === 0 ? (w.boss ? 4 : 5) : w.d < 0.3 ? 4 : w.d < 0.6 ? 3 : 2 };
   }
   // Riders in an order that works even without waiting places; harder levels mix the order a little
   function buildLevel(level) {
